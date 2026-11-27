@@ -19,7 +19,7 @@
     "reanchor:receipt": "node scripts/run.mjs reanchor-receipt",
     "verify:receipt": "node scripts/run.mjs verify-receipt",
     "contracts:build": "forge build --root contracts",
-    "contracts:test": "forge test --root contracts",
+    "contracts:test": "forge test --root contracts --offline --no-match-path \"test/fork/*\"",
     "contracts:test:fork": "forge test --root contracts --match-path \"test/fork/*\" --fork-url https://forno.celo.org",
     "test": "pnpm contracts:test && vitest run --project unit",
     "test:all": "pnpm contracts:test && vitest run",

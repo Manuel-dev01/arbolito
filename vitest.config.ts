@@ -6,6 +6,9 @@ export default defineConfig({
       {
         test: {
           name: "unit",
+          pool: "threads",
+          maxWorkers: 1,
+          setupFiles: ["./test/unit-setup.ts"],
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
           exclude: ["**/*.fork.test.ts", "**/*.db.test.ts", "**/node_modules/**"],
         },

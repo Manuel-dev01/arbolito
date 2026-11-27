@@ -254,6 +254,8 @@ Arbolito Desk: price feed ─► Stitch (Textile filler) ◄─► Textile RFQ; 
 | `contracts/` | ArbolitoReceipts, ArbolitoGuard (Foundry) |
 
 ## Run it locally
+
+`pnpm test` runs Solidity unit tests and TypeScript unit tests offline, with no `.env` or RPC required. `pnpm test:unit` runs only the TypeScript unit tests. Install dependencies and Solidity 0.8.28 once before going offline. Fork tests are opt-in (`pnpm contracts:test:fork`, `pnpm test:fork`) and need a Celo RPC; database tests (`pnpm test:db`) need a test database.
 Needs Node 22+, pnpm and [Foundry](https://getfoundry.sh). forge-std is vendored, so a plain `git clone` is enough (no submodules).
 
 ```bash
