@@ -1,5 +1,7 @@
 # Arbolito
 
+**Built during this hackathon (from 20 Nov 2026):** naira support, batch payouts, payout statements, exact local amounts, scheduled payroll, the official naira rate, self-trade protection, and edition-2 attribution and metrics. [Review the changes from `9f753b7` to `main`](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main). Edition 1 already supplied the Mini App, Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the maker desk.
+
 **Pay people in their own money.** You hold dollars and owe people in Nigeria, Argentina or Brazil. Arbolito is an AI money-changer on Celo: it gets the price, changes the dollars, and each person receives naira, pesos or reais, with a receipt both sides can check. An *arbolito* is the street money-changer of Buenos Aires. This one lives inside MiniPay and on Telegram:
 - It changes and sends **dollars, Argentine pesos, Brazilian reais, Colombian and Mexican pesos and, since edition 2, Nigerian naira** (USDT, wARS, wBRL, wCOP, wMXN, cNGN) at the best route it can find.
 - It **pays one person or twenty** from one review, and prepares the batch again every payday.
