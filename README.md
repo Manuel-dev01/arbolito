@@ -161,6 +161,25 @@ Ripio's local stablecoins on Celo (wARS, wBRL, wCOP, wMXN) make that a token swa
 | **Settles** | Users' conversions and sends, and the automatic runs it makes for them through ArbolitoGuard (monthly sends, payday splits, the peso guardian) | Uniswap v3 and Textile, signed by the user or by the guard within the user's limits | [/agent#settles](https://arbolito-livid.vercel.app/agent#settles), [/metrics](https://arbolito-livid.vercel.app/metrics) |
 
 ## Hire Arbolito (for agents)
+
+### Public agent endpoints
+
+Base URL: `https://arbolito-livid.vercel.app`. Discovery files are public and require no wallet or payment.
+
+| Path | Purpose |
+|---|---|
+| [`/.well-known/agent-card.json`](https://arbolito-livid.vercel.app/.well-known/agent-card.json) | A2A agent card |
+| [`/.well-known/agent.json`](https://arbolito-livid.vercel.app/.well-known/agent.json) | Older A2A discovery alias |
+| [`/.well-known/agent-registration.json`](https://arbolito-livid.vercel.app/.well-known/agent-registration.json) | ERC-8004 registration and service links |
+| [`/.well-known/oasf.json`](https://arbolito-livid.vercel.app/.well-known/oasf.json) | OASF capability record |
+| [`/agent`](https://arbolito-livid.vercel.app/agent) | Public activity and transaction evidence |
+| [`/api/mcp`](https://arbolito-livid.vercel.app/api/mcp) | MCP streamable HTTP (POST protocol requests) |
+| [`/api/a2a`](https://arbolito-livid.vercel.app/api/a2a) | A2A JSON-RPC (POST `message/send`) |
+| [`/api/x402/quote`](https://arbolito-livid.vercel.app/api/x402/quote) | GET route quotes; an unpaid valid request returns 402 payment terms |
+| [`/api/x402/rates`](https://arbolito-livid.vercel.app/api/x402/rates) | GET FX references; an unpaid request returns 402 payment terms |
+
+**Crawler 403 troubleshooting:** a successful browser request does not rule out an edge challenge for a crawler. In Vercel → project → Firewall, inspect the 27 Nov 2026 logs for the exact discovery path, request time, source IP and user agent. Check the matching rule and action, particularly Bot Protection, the AI bots ruleset and Attack Challenge Mode. These can challenge or deny non-browser traffic before it reaches the route ([Vercel Bot Management](https://vercel.com/docs/bot-management), [Firewall observability](https://vercel.com/docs/vercel-firewall/firewall-observability)). Check custom rules and Deployment Protection too. A firewall cause is a hypothesis until the matching log confirms it; any production setting change needs the founder's approval.
+
 - **MCP** (streamable HTTP, protocol 2025-06-18) at `https://arbolito-livid.vercel.app/api/mcp`:
   - Free tools: `get_rates_summary`, `desk_state`, `verify_receipt`.
   - Paid tools: `get_quote` and `get_rates` speak x402 over MCP. Call without `payment` to get the requirements; call again with a v2 `PAYMENT-SIGNATURE` value to pay and get the result.
