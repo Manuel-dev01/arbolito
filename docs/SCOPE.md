@@ -4,7 +4,7 @@ The one place to see what's done, what's next and what's left, mapped to how eac
 judged (docs/08-judging-criteria.md). Updated at the end of every work block, alongside the
 STATUS.md log.
 
-**Edition 1 deadline:** Nov 9, 2026, 09:00 UTC (won 1st, Textile FX). **Edition 2** (Agents Open for Business, Stablecoin Corridors) closes **Dec 7, 2026, 09:00 GMT**. **Last updated:** 2026-11-23.
+**Edition 1 deadline:** Nov 9, 2026, 09:00 UTC (won 1st, Textile FX). **Edition 2** (Agents Open for Business, Stablecoin Corridors) closes **Dec 7, 2026, 09:00 GMT**. **Last updated:** 2026-11-27.
 
 Legend: ✅ done and live · 🟡 partly done · ⬜ not started · ➖ dropped · 👤 needs the founder (a decision, an approval, money or an account)
 
@@ -25,6 +25,8 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 | Batch payouts (many payees, one review, a receipt each) and a payout statement at `/payouts/<id>` (link and PDF) | 🟡 live; no real payout yet |
 | Scheduled payroll ("every Friday pay these 5") with fresh Textile quotes, held past a tolerance | 🟡 live; no real payday yet |
 | Named users: one in Nigeria, one in LatAm, with consent | 👤 |
+| AskBots: offline default tests; public agent endpoint list; explicit build-from-20-Nov README note | 🟡 committed locally; awaiting approved push. Crawler 403 needs the founder's Firewall logs |
+| Guard permission expiry: five-day Account notice, three-day bot notice, expiry dates, en/es/pt renewal guidance | 🟡 implemented and checked locally; awaiting approved push |
 | Loops project for edition 2, then AskBots review (24 Nov, 4 Dec) | 👤 |
 
 ## MiniPay chat and demo fixes (2026-11-05)

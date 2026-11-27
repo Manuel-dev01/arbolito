@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./runner": "./src/runner.ts"
+    "./runner": "./src/runner.ts",
+    "./permission": "./src/permission.ts"
   },
   "dependencies": {
     "@arbolito/chain": "workspace:*",

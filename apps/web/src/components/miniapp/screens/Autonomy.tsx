@@ -5,6 +5,21 @@ import { usdToCur } from "../../../lib/miniapp/client/derive";
 import { fmtMoney, maskPhone } from "../../../lib/miniapp/client/format";
 import { Frame, PRESETS, customValid, draftLimits, useApp, type Preset } from "../context";
 import { Switch } from "../ui";
+import { permissionDue, permissionNotice, permissionRenewal, permissionStopped } from "@arbolito/rules/permission";
+
+export function PermissionNotice() {
+  const { auto, lang, editAuto } = useApp();
+  const due = permissionDue(auto?.operatorExpiry ?? null);
+  const unavailable = auto && !auto.operatorActive && (!auto.paused || !auto.operatorExpiry);
+  if (!auto?.configured || (!due && !unavailable)) return null;
+  return <div className="mp-card pad" role="status" style={{ background: "var(--attention-bg)", color: "var(--attention-text)", gap: 10 }}>
+    <span style={{ fontWeight: 700 }}>{due ? permissionNotice(auto.operatorExpiry!, lang) : permissionStopped(lang)}</span>
+    {due ? <span className="mp-small">{permissionRenewal(lang)}</span> : null}
+    <button type="button" className="mp-btn" onClick={() => editAuto("auto-limits")}>
+      {{ en: "Renew permission", es: "Renovar permiso", pt: "Renovar permissão" }[lang]}
+    </button>
+  </div>;
+}
 
 /** "≈ ARS 40.200" for a USD amount, in the display currency (empty when that is dollars). */
 export function useLocalEq() {
@@ -212,10 +227,11 @@ export function AutoOn() {
   const { t, lang, auto, contacts, autoDraft, go } = useApp();
   const [op, day] = draftLimits(autoDraft);
   const names = contacts.filter((c) => autoDraft.contactIds.includes(c.id) && c.address).map((c) => c.name.split(" ")[0]).join(", ") || "—";
-  const expiry = auto?.operatorExpiry ? new Date(auto.operatorExpiry) : new Date(Date.now() + 30 * 86_400_000);
+  const expiry = auto?.operatorExpiry ? new Date(auto.operatorExpiry) : null;
   return (
     <Frame primary={{ label: t.setRule, onClick: () => go("chat") }} secondary={{ label: t.backHome, onClick: () => go("home") }}>
       <div className="mp-center">
+        <PermissionNotice />
         <div className="mp-circle ok" style={{ fontSize: 32 }}>
           ✓
         </div>
@@ -226,7 +242,7 @@ export function AutoOn() {
             [
               [t.limitsL, `US$ ${op} · US$ ${day}`],
               [t.contactsL, names],
-              [t.conExp, fmtDate(expiry, lang)],
+              [t.conExp, expiry ? fmtDate(expiry, lang) : "—"],
             ] as [string, string][]
           ).map(([k, v]) => (
             <div key={k} className="mp-between" style={{ padding: "12px 0", borderBottom: "1px dashed var(--hairline)", fontSize: 16 }}>

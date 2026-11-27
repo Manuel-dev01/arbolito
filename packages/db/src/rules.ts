@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "./client";
-import { autonomyPauses, ruleRuns, rules } from "./schema";
+import { autonomyPauses, ruleRuns, rules, users } from "./schema";
 
 export type RuleRow = typeof rules.$inferSelect;
 export type RuleRunRow = typeof ruleRuns.$inferSelect;
@@ -77,6 +77,19 @@ export async function activeSplitRules(db: Db): Promise<RuleRow[]> {
 
 export async function activeGuardianRules(db: Db): Promise<RuleRow[]> {
   return db.select().from(rules).where(and(eq(rules.status, "active"), eq(rules.kind, "guardian")));
+}
+
+/** Stable historical guard-rule id per account: reminder claims survive rule changes and restarts. */
+export async function permissionRules(db: Db): Promise<RuleRow[]> {
+  const rows = await db.select({ rule: rules }).from(rules)
+    .innerJoin(users, eq(users.walletAddress, rules.account))
+    .where(and(inArray(rules.kind, ["send", "split", "guardian"]), isNotNull(users.telegramId)))
+    .orderBy(asc(rules.createdAt), asc(rules.id))
+    .then((rows) => rows.map((r) => r.rule));
+  const active = new Set(rows.filter((r) => r.status === "active").map((r) => r.account));
+  const first = new Map<string, RuleRow>();
+  for (const r of rows) if (active.has(r.account) && !first.has(r.account)) first.set(r.account, r);
+  return [...first.values()];
 }
 
 export async function setNextRun(db: Db, id: string, at: Date): Promise<void> {

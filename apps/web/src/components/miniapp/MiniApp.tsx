@@ -642,7 +642,8 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
         const at = new Date().toISOString();
         const signature = await ready.wallet.signer.personalSign(pauseText(ready.account as Address, paused, at));
         const r = await ready.api.autonomyPause({ account: ready.account, paused, at, signature });
-        setAuto((a) => (a ? { ...a, paused: r.paused, operatorActive: a.configured && !r.paused } : a));
+        // A signed resume does not renew an expired onchain permission.
+        setAuto((a) => (a ? { ...a, paused: r.paused } : a));
         toast(r.paused ? t.pausedToast : t.resumedToast);
         void refreshAuto();
       } catch (e) {

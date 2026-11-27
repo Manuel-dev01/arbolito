@@ -31,6 +31,7 @@ import {
   type SpendLedger,
 } from "@arbolito/chain";
 import { UniswapV3Adapter, erc20Abi, receivedInTx } from "@arbolito/router";
+import { permissionDue, permissionNotice, permissionRenewal, permissionStopped } from "./permission";
 import {
   decideGuardian,
   describeRule,
@@ -52,6 +53,8 @@ import {
 
 /** The storage the runner needs (the database in production, memory in tests). */
 export interface RunnerStore {
+  /** One stable rule id per account with active guard rules, including monthly sends not due yet. */
+  permissionRules?(): Promise<StoredRule[]>;
   dueSendRules(now: Date): Promise<StoredRule[]>;
   activeSplitRules(): Promise<StoredRule[]>;
   /** Active guardian rules. Optional: absent means the runner has none to evaluate. */
@@ -205,6 +208,7 @@ export class RulesRunner {
     if (this.busy) return;
     this.busy = true;
     try {
+      for (const r of (await this.o.store.permissionRules?.()) ?? []) await this.safely(r, () => this.warnPermission(r));
       for (const r of await this.o.store.dueSendRules(this.now())) await this.safely(r, () => this.runSend(r));
       for (const r of await this.o.store.activeSplitRules()) await this.safely(r, () => this.scanSplit(r));
       for (const r of (await this.o.store.activeGuardianRules?.()) ?? []) await this.safely(r, () => this.runGuardian(r));
@@ -221,6 +225,23 @@ export class RulesRunner {
     } catch (e) {
       this.log(`rule ${r.id}: ${(e as Error).message}`);
     }
+  }
+
+  private async warnPermission(r: StoredRule) {
+    if (!this.o.notify) return;
+    const account = r.account as Address;
+    const op = await readGuardV2Operator(this.o.publicClient, this.o.guard, account);
+    const now = this.now().getTime();
+    if (!op.active || op.operator.toLowerCase() !== this.o.operator.address.toLowerCase() || op.expiry <= BigInt(Math.floor(now / 1000))) return;
+    const expiry = new Date(Number(op.expiry) * 1000).toISOString();
+    if (!permissionDue(expiry, now, 3)) return;
+    // Persistent claim survives restarts. No transaction, cursor or next payday is changed.
+    const run = await this.o.store.claimRun(r.id, `permission-expiry:${op.expiry}`, null);
+    if (!run) return;
+    const lang = (["en", "es", "pt"].includes(r.lang) ? r.lang : "es") as Lang;
+    const text = `${permissionNotice(expiry, lang, now)}\n${permissionRenewal(lang)}`;
+    await this.o.store.finishRun(run.id, { status: "skipped", txHashes: [], error: "permission expiry notice (no execution)" });
+    await this.o.notify(account, text);
   }
 
   // ── sends ───────────────────────────────────────────────────────────────
@@ -462,8 +483,9 @@ export class RulesRunner {
 
   private async finish(r: StoredRule, spec: RuleSpec, runId: string, out: Outcome, incoming?: bigint) {
     await this.o.store.finishRun(runId, { status: out.status, amountOut: out.amountOut ?? null, txHashes: out.txHashes, error: out.error ?? null });
-    if (out.stop) await this.o.store.stopRule(r.id, out.stop);
     const lang = (["es", "pt", "en"].includes(r.lang) ? r.lang : "es") as Lang;
+    const permissionLost = out.stop === "Arbolito's permission expired or was revoked";
+    if (out.stop) await this.o.store.stopRule(r.id, permissionLost ? permissionStopped(lang) : out.stop);
     this.log(`rule ${r.id} (${r.kind}) → ${out.status}${out.why ? ` (${out.why})` : ""}${out.error ? `: ${out.error}` : ""}${out.txHashes.length ? ` ${out.txHashes.join(" ")}` : ""}`);
     if (!this.o.notify) return;
     const m = MSG[lang];
@@ -471,7 +493,7 @@ export class RulesRunner {
     const lines = [`${head}: ${describeRule(spec, lang)}`];
     if (out.why) lines.push(out.why);
     if (incoming !== undefined) lines.push(`(${usd(incoming, lang)} ${lang === "en" ? "arrived" : lang === "pt" ? "chegaram" : "llegaron"})`);
-    if (out.error) lines.push(out.error);
+    if (out.error) lines.push(out.error === "Arbolito's permission expired or was revoked" ? permissionStopped(lang) : out.error);
     for (const h of out.txHashes) lines.push(`https://celoscan.io/tx/${h}`);
     await this.o.notify(r.account as Address, lines.join("\n")).catch(() => {});
   }

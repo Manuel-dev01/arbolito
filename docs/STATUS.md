@@ -63,6 +63,16 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-11-27: AskBots fixes and guard permission notices (local, not deployed)
+- Default contract tests exclude RPC-dependent fork tests and use Forge's offline mode. Unit setup ignores `.env`, removes application environment values and blocks network access. The desk supervisor regression uses a simulated crash and fake timers instead of OS scheduling. Fork and database suites remain opt-in.
+- README lists every public agent discovery endpoint and transport, explains the expected unpaid x402 response, and gives the founder the Vercel Firewall checks for the crawler's 403. The firewall cause is still unconfirmed; no production settings changed.
+- README now explicitly identifies work built from 20 Nov 2026, links the edition-2 comparison and separates inherited edition-1 functionality.
+- Guard permissions: Account warns during the last five days and after expiry, shows the expiry date and opens the existing limits/confirmation flow. Inactive permissions no longer show as On. The bot checks linked accounts with active guard rules, even monthly sends not yet due, and claims one notice per permission expiry in the final three days. Claims survive restarts using the oldest historical guard-rule id; no schema migration is required. Notifications are best effort and not retried after a claim. Payroll does not need guard permission and is excluded.
+- Expired/revoked-permission pause messages and stored reasons explain renewal in English, Spanish and Portuguese. Renewal leaves stopped rules stopped; users must review and recreate them. No transaction, cursor or rule schedule is changed by a notice.
+- Phone coin fade is already live in `607bc34`.
+- Validation: installation unchanged; root and web typechecks and the production web build passed. `pnpm test` passed 105 Solidity tests and all 648 TypeScript tests across 70 files, with no skips. An isolated Solidity copy without `.env` or application environment values also passed all 105 tests with the compiler offline. The suite includes ten permission/UI tests and two unit-isolation checks. The initial supervisor timing failure was replaced with deterministic fake timers; a UI run overlapped a local history rewrite and was rerun successfully once the files were stable. Tracked Markdown link check: 64 local links, none missing or untracked.
+- No push, deployment, paid call, mainnet transaction or Loops update. Next: founder checks the 27 Nov Firewall request logs; review local commits before any approved push. Real batch payout, payday, independent payer, named user and edition-2 video still need the founder.
+
 ### 2026-11-23: edition 2 build starts (Stablecoin Corridors)
 - **Tagging:** `ATTRIBUTION_CODE` takes a comma-separated list, current edition first.
   - With both codes listed, every call prepared for a user and every tx the web app or bot sends carries `celo_0acfe36b6ea3` and `celo_e054d92430a5`. Vercel and arbolito-bot list both since 2026-11-23 07:20 UTC; the first mainnet transaction with both was sent the same day (below).

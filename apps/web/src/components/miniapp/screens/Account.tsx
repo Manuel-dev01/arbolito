@@ -6,7 +6,8 @@ import { balanceOf } from "../../../lib/miniapp/client/derive";
 import { CUR_OF, fmtSym, maskPhone } from "../../../lib/miniapp/client/format";
 import { Frame, useApp } from "../context";
 import { Badge, Logo, Spinner, Switch } from "../ui";
-import { fmtDate, useLocalEq } from "./Autonomy";
+import { fmtDate, useLocalEq, PermissionNotice } from "./Autonomy";
+import { permissionDue } from "@arbolito/rules/permission";
 
 /** The account's automatic rules, each with Cancel (signed in MiniPay). */
 function RulesList() {
@@ -57,6 +58,7 @@ export function Security() {
   const { t, lang, auto, contacts, setPaused, go, editAuto } = useApp();
   const eq = useLocalEq();
   const on = !!auto?.configured;
+  const available = on && !!auto?.operatorActive && !permissionDue(auto?.operatorExpiry ?? null, Date.now(), 0);
   const paused = on && !!auto?.paused;
   const usd = auto?.limits.find((l) => l.sym === "USDT") ?? auto?.limits[0];
   const perTx = usd ? Number(BigInt(usd.perTx) / 10_000n) / 100 : null;
@@ -67,17 +69,19 @@ export function Security() {
     .filter(Boolean)
     .join(", ");
   const expiry = auto?.operatorExpiry ? fmtDate(new Date(auto.operatorExpiry), lang) : "";
-  const tone = paused ? { bg: "var(--attention-bg)", fg: "var(--attention-text)" } : on ? { bg: "var(--save-bg)", fg: "var(--save-text)" } : { bg: "var(--surface-2)", fg: "var(--text)" };
+  const tone = paused || (on && !available) ? { bg: "var(--attention-bg)", fg: "var(--attention-text)" } : available ? { bg: "var(--save-bg)", fg: "var(--save-text)" } : { bg: "var(--surface-2)", fg: "var(--text)" };
   const money = (n: number | null) => (n === null ? "—" : usd ? fmtSym(BigInt(Math.round(n * 1e6)), "USDT", lang, { dp: 0 }) : "—");
   return (
     <div className="mp-scroll">
       <div className="mp-pad" style={{ gap: 14, paddingTop: 4 }}>
+        <PermissionNotice />
+        {on && expiry ? <div className="mp-meta">{t.conExp}: {expiry}</div> : null}
         <div className="mp-col" style={{ gap: 6, borderRadius: 18, padding: "16px 18px", background: tone.bg, color: tone.fg }}>
           <span className="mp-mono" style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em" }}>
-            {paused ? t.secTagPaused : on ? t.secTagOn : t.secTagOff}
+            {paused ? t.secTagPaused : available ? t.secTagOn : t.secTagOff}
           </span>
-          <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}>{paused ? t.secTitlePaused : on ? t.secTitleOn : t.secTitleOff}</span>
-          <span style={{ fontSize: 15, lineHeight: 1.45 }}>{paused ? t.secSubPaused : on ? fill(t.secSubOn, { op: money(perTx), day: money(perDay), date: expiry }) : t.secSubOff}</span>
+          <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}>{paused ? t.secTitlePaused : available ? t.secTitleOn : t.secTitleOff}</span>
+          <span style={{ fontSize: 15, lineHeight: 1.45 }}>{paused ? t.secSubPaused : available ? fill(t.secSubOn, { op: money(perTx), day: money(perDay), date: expiry }) : t.secSubOff}</span>
         </div>
         {on ? (
           <>
@@ -185,12 +189,14 @@ export function Revoke() {
 
 export function Settings() {
   const { t, persona, contacts, auto, telegram, displayCur, theme, setSheet, go, mock, toast } = useApp();
-  const tag = auto === null ? "…" : auto.configured ? (auto.paused ? t.secTagPaused : t.secTagOn) : t.secTagOff;
+  const active = auto?.operatorActive && !permissionDue(auto.operatorExpiry, Date.now(), 0);
+  const tag = auto === null ? "…" : auto.configured ? (auto.paused ? t.secTagPaused : active ? t.secTagOn : t.secTagOff) : t.secTagOff;
   const tgLabel = mock ? "@lucia.dg" : telegram === null ? "…" : telegram.linked ? (telegram.telegramName ?? t.tgLinked) : t.setTgHow;
   const row = { minHeight: 56, justifyContent: "space-between", fontWeight: 600, padding: "0 16px" } as const;
   return (
     <div className="mp-scroll">
       <div className="mp-pad" style={{ gap: 14 }}>
+        <PermissionNotice />
         <div className="mp-row" style={{ gap: 14, padding: 4 }}>
           <span className="mp-avatar" style={{ width: 56, height: 56, fontSize: 22, fontWeight: 800 }}>
             {persona ? persona.name[0] : <Logo size={32} />}

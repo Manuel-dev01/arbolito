@@ -12,6 +12,7 @@ import { log, makePublicClient, makeWalletClient } from "@arbolito/chain";
 import { DbLedger, activeGuardianRules, activeSplitRules, claimRun, dueSendRules, finishRun, isPaused, setCursor, setNextRun, stopRule, users, type Db } from "@arbolito/db";
 import type { GuardianSignal, GuardianSym } from "@arbolito/rules";
 import { RulesRunner, type RunnerStore } from "@arbolito/rules/runner";
+import { permissionRules } from "@arbolito/db";
 
 /**
  * Every 15 minutes. Nothing here needs faster: sends are monthly, a payday split reacts to an
@@ -22,6 +23,7 @@ const TICK_MS = 15 * 60_000;
 
 function dbStore(db: Db): RunnerStore {
   return {
+    permissionRules: () => permissionRules(db),
     dueSendRules: (now) => dueSendRules(db, now),
     activeSplitRules: () => activeSplitRules(db),
     activeGuardianRules: () => activeGuardianRules(db),
