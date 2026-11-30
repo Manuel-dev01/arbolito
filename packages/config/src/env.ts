@@ -119,6 +119,8 @@ export const envSchema = z.object({
   PAY_GUARD_ADDRESS: opt(address),
   /** Pay ready paydays whose payer turned on "pay for me" (off | live). Needs PAY_GUARD_ADDRESS and the operator key. */
   AGENT_PAYOUTS: z.enum(["off", "live"]).default("off"),
+  /** Our own cap on each payment the agent makes, in dollars, on top of the payer's onchain limits. */
+  AGENT_PAYOUT_MAX_USD: z.coerce.number().positive().max(500).default(5),
   /** Run users' standing rules from the bot process (packages/rules): off or live. */
   RULES_RUNNER: z.enum(["off", "live"]).default("off"),
 });

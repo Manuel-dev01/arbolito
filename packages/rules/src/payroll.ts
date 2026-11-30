@@ -46,6 +46,8 @@ export const PayrollParams = z
     tolerancePct: z.number().int().min(1).max(20),
     /** Local currency per dollar when the schedule was signed: the first payday is compared with it. */
     rates: z.partialRecord(z.enum(PAYROLL_SYMS), rate),
+    /** "Pay for me": on a ready payday the agent pays through ArbolitoPayGuard, within the limits the payer set there. */
+    autopay: z.boolean().optional(),
   })
   .superRefine((p, ctx) => {
     if (new Set(p.payees.map((x) => x.address.toLowerCase())).size !== p.payees.length) ctx.addIssue({ code: "custom", message: "the same wallet appears twice" });
@@ -135,24 +137,28 @@ export const peopleCount = (n: number, lang: Lang) => (lang === "es" ? (n === 1 
 /** One line without amounts, names or addresses: lists show it to whoever asks for the account. */
 export function describePayroll(p: PayrollParams, lang: Lang): string {
   const n = peopleCount(p.payees.length, lang);
+  if (p.autopay) return lang === "es" ? `${describeEvery(p.every, lang)}: pagarles a ${n}.` : lang === "pt" ? `${describeEvery(p.every, lang)}: pagar ${n}.` : `${describeEvery(p.every, lang)}: pay ${n}.`;
   return lang === "es" ? `${describeEvery(p.every, lang)}: preparar los pagos de ${n}.` : lang === "pt" ? `${describeEvery(p.every, lang)}: preparar os pagamentos de ${n}.` : `${describeEvery(p.every, lang)}: prepare the payments for ${n}.`;
 }
 
-const TEXT: Record<Lang, { title: string; account: string; exactly: string; worth: string; hold: (t: number) => string; first: string; bounds: string; id: string }> = {
+const TEXT: Record<Lang, { title: string; account: string; exactly: string; worth: string; hold: (t: number) => string; first: string; bounds: string; autopay: string; id: string }> = {
   es: {
     title: "Arbolito: pagos programados", account: "Cuenta", exactly: "exactamente {a} {s}", worth: "{a} USDT en {s}",
     hold: (t) => `Se frena si el precio es más de ${t}% peor que el del último pago.`, first: "Precio de hoy", id: "ID",
     bounds: "No mueve plata: Arbolito prepara los pagos y vos confirmás cada uno en MiniPay. Podés cancelarlo cuando quieras.",
+    autopay: "Pagá por mí: si el día de pago el precio está dentro de tu límite, Arbolito les paga a estas personas por ArbolitoPayGuard, en Textile FX, dentro de los límites que fijaste ahí. Si no, frena el pago y te avisa. Podés cancelarlo cuando quieras.",
   },
   pt: {
     title: "Arbolito: pagamentos agendados", account: "Conta", exactly: "exatamente {a} {s}", worth: "{a} USDT em {s}",
     hold: (t) => `Para se o preço estiver mais de ${t}% pior que o do último pagamento.`, first: "Preço de hoje", id: "ID",
     bounds: "Não movimenta dinheiro: o Arbolito prepara os pagamentos e você confirma cada um no MiniPay. Você pode cancelar quando quiser.",
+    autopay: "Pague por mim: se no dia o preço estiver dentro do seu limite, o Arbolito paga estas pessoas pelo ArbolitoPayGuard, na Textile FX, dentro dos limites que você definiu lá. Se não, ele segura o pagamento e te avisa. Você pode cancelar quando quiser.",
   },
   en: {
     title: "Arbolito: scheduled payments", account: "Account", exactly: "exactly {a} {s}", worth: "{a} USDT in {s}",
     hold: (t) => `Held if the price is more than ${t}% worse than the last payday's.`, first: "Today's price", id: "ID",
     bounds: "It moves no money: Arbolito prepares the payments and you confirm each one in MiniPay. You can cancel it any time.",
+    autopay: "Pay for me: on a payday whose price is within your limit, Arbolito pays these people itself through ArbolitoPayGuard, on Textile FX, within the limits you set there. Otherwise it holds the payday and tells you. You can cancel it any time.",
   },
 };
 
@@ -167,7 +173,7 @@ export function payrollText(p: PayrollParams, id: string, account: Address, lang
     ...p.payees.map((x, i) => `${i + 1}. ${getAddress(x.address as Address)}: ${(x.exact !== undefined ? t.exactly : t.worth).replace("{a}", x.exact ?? x.usd!).replace("{s}", x.to)}`),
     t.hold(p.tolerancePct),
     `${t.first}: ${syms.map((s) => `1 USDT = ${p.rates[s]} ${s}`).join(", ")}`,
-    t.bounds,
+    p.autopay ? t.autopay : t.bounds,
     `${t.id}: ${id}`,
   ].join("\n");
 }

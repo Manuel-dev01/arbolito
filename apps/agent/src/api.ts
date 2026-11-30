@@ -2,7 +2,7 @@
  * HTTP client for the web backend's Mini App API, so Telegram and the mini app share one quote
  * (same quoteId, same expiry). Quotes and receipt reads are free: no payment, no transaction.
  */
-import { ApiError, QuoteRequest, QuoteResponse, ReceiptResponse, type ApiErrorCode } from "./contract";
+import { AgentPrepareRequest, AgentPrepareResponse, AgentSubmitRequest, ApiError, QuoteRequest, QuoteResponse, ReceiptResponse, SubmitResponse, type ApiErrorCode } from "./contract";
 
 export class MiniAppApiError extends Error {
   constructor(
@@ -26,6 +26,10 @@ export interface MiniAppClientOptions {
 export interface MiniAppClient {
   quote(req: QuoteRequest): Promise<QuoteResponse>;
   receipt(id: string): Promise<ReceiptResponse>;
+  /** A firm quote bound to ArbolitoPayGuard for a staged payment (moves nothing). */
+  agentPrepare(req: AgentPrepareRequest): Promise<AgentPrepareResponse>;
+  /** Registers the receipt of the operator's fill, from what the chain shows. */
+  agentSubmit(req: AgentSubmitRequest): Promise<SubmitResponse>;
 }
 
 export function createMiniAppClient(opts: MiniAppClientOptions): MiniAppClient {
@@ -37,7 +41,7 @@ export function createMiniAppClient(opts: MiniAppClientOptions): MiniAppClient {
     if (!base) throw new MiniAppApiError("not_ready", 0, "PUBLIC_BASE_URL is not set");
     let res: Response;
     try {
-      res = await fetchFn(`${base}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetchFn(`${base}${path}`, { ...init, signal: init.signal ?? AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       throw new MiniAppApiError("upstream", 0, `network: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -63,6 +67,13 @@ export function createMiniAppClient(opts: MiniAppClientOptions): MiniAppClient {
       if (!parsed.success) throw new MiniAppApiError("bad_request", 0, "quote request does not match the contract");
       const body = parsed.data;
       return call("/api/miniapp/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, QuoteResponse);
+    },
+    agentPrepare(req) {
+      // A firm Textile request can block for up to ~70 s.
+      return call("/api/miniapp/agent/prepare", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(AgentPrepareRequest.parse(req)), signal: AbortSignal.timeout(85_000) }, AgentPrepareResponse);
+    },
+    agentSubmit(req) {
+      return call("/api/miniapp/agent/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(AgentSubmitRequest.parse(req)) }, SubmitResponse);
     },
     receipt(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return Promise.reject(new MiniAppApiError("bad_request", 0, "bad receipt id"));

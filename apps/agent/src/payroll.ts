@@ -3,15 +3,20 @@
  * on the list, compares it with the last payday's, and tells the payer on Telegram. Ready when the
  * prices are within the schedule's tolerance; held, with the reason, when they aren't.
  *
- * It sends no transaction and holds no key: the payer confirms each payment in MiniPay. Quotes are
- * bound to their payee, so one can't turn into a plain change. A payday runs once (rule_runs is unique
- * per schedule and date), whatever restarts.
+ * Without "pay for me" it sends no transaction: the payer confirms each payment in MiniPay. With it
+ * (the schedule's autopay, AGENT_PAYOUTS=live), a ready payday is paid by the agent itself through
+ * ArbolitoPayGuard, within the limits the payer set onchain (agent-payouts.ts). Quotes are bound to
+ * their payee, so one can't turn into a plain change. A payday runs once (rule_runs is unique per
+ * schedule and date), whatever restarts.
  */
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Api } from "grammy";
-import { erc20Abi, type Address } from "viem";
-import { TOKENS } from "@arbolito/config";
-import { log } from "@arbolito/chain";
+import { erc20Abi, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { TOKENS, loadEnv } from "@arbolito/config";
+import { BroadcastError, encodePayGuardStage, encodePayGuardUnstage, log, makeWalletClient, payGuardAbi, payGuardTakerProof, sendGuarded } from "@arbolito/chain";
+import { takerControlNonce } from "@arbolito/router";
+import { payPayday, type AgentPayDeps, type PayOutcome } from "./agent-payouts";
 import { claimRun, duePayrolls, finishRun, receiptRowsByTaker, setNextRun, stopRule, users, type RuleRow } from "@arbolito/db";
 import { PAYROLL_SYMS, PayrollParams, nextPayday, payrollTrigger, peopleCount, pricesPast, ratesOf, type PayrollFill, type PayrollPayee, type PayrollSym, type PriceMove } from "@arbolito/rules";
 import { MiniAppApiError, type MiniAppClient } from "./api";
@@ -34,7 +39,9 @@ export interface PastPayment {
 export interface PayrollDeps {
   claim(ruleId: string, trigger: string): Promise<{ id: string } | null>;
   setNext(ruleId: string, at: Date): Promise<void>;
-  finish(runId: string, r: { status: "ready" | "held" | "skipped"; note: string | null }): Promise<void>;
+  finish(runId: string, r: { status: "ready" | "held" | "skipped" | "done"; note: string | null }): Promise<void>;
+  /** Set when agent payouts are on (AGENT_PAYOUTS=live): pays a ready "pay for me" payday. */
+  pay?(account: string, p: PayrollParams, fills: PayrollFill[], lang: Lang): Promise<PayOutcome[]>;
   stop(ruleId: string, reason: string): Promise<void>;
   pastPayments(account: string, since: Date): Promise<PastPayment[]>;
   quote: MiniAppClient["quote"];
@@ -142,8 +149,42 @@ export function paydayText(lang: Lang, p: PayrollParams, d: Payday, usdt: bigint
 
 const asLang = (l: string): Lang => (l === "pt" || l === "en" ? l : "es");
 
+/** What the payer reads after the agent paid a payday itself. */
+export function paidText(lang: Lang, p: PayrollParams, results: readonly PayOutcome[]): string {
+  const paid = results.filter((r) => r.status === "paid") as Extract<PayOutcome, { status: "paid" }>[];
+  const unknown = results.filter((r) => r.status === "unknown").length;
+  const left = results.filter((r) => r.status !== "paid" && r.status !== "unknown") as Extract<PayOutcome, { why: string }>[];
+  const n = p.payees.length;
+  const T = {
+    es: {
+      head: `Día de pago: Arbolito pagó a ${paid.length} de ${n} por Textile FX, dentro de tus límites.`,
+      receipts: "Comprobantes:",
+      unknown: (k: number) => `No pudimos confirmar ${k === 1 ? "1 pago" : `${k} pagos`}: revisá la actividad de MiniPay antes de pagarlo de nuevo.`,
+      left: (k: number, why: string) => `Sin pagar: ${k} (${why}). No salió nada por ${k === 1 ? "ese" : "esos"}; podés pagarlos desde el inicio de Arbolito.`,
+    },
+    pt: {
+      head: `Dia de pagamento: o Arbolito pagou ${paid.length} de ${n} pela Textile FX, dentro dos seus limites.`,
+      receipts: "Comprovantes:",
+      unknown: (k: number) => `Não conseguimos confirmar ${k === 1 ? "1 pagamento" : `${k} pagamentos`}: confira a atividade do MiniPay antes de pagar de novo.`,
+      left: (k: number, why: string) => `Sem pagar: ${k} (${why}). Nada saiu por ${k === 1 ? "esse" : "esses"}; você pode pagar pelo início do Arbolito.`,
+    },
+    en: {
+      head: `Payday: Arbolito paid ${paid.length} of ${n} through Textile FX, within your limits.`,
+      receipts: "Receipts:",
+      unknown: (k: number) => `We couldn't confirm ${k === 1 ? "1 payment" : `${k} payments`}: check MiniPay's activity before paying it again.`,
+      left: (k: number, why: string) => `Not paid: ${k} (${why}). Nothing left your wallet for ${k === 1 ? "that one" : "those"}; you can pay from Arbolito's home.`,
+    },
+  }[lang];
+  const lines = [T.head];
+  const urls = paid.map((r) => r.receiptUrl).filter((u): u is string => !!u);
+  if (urls.length) lines.push(T.receipts, ...urls);
+  if (unknown) lines.push(T.unknown(unknown));
+  if (left.length) lines.push(T.left(left.length, [...new Set(left.map((r) => r.why))].join("; ")));
+  return lines.join("\n");
+}
+
 /** Runs one due payday: claimed and rescheduled first, so nothing can make it run twice. */
-export async function runPayday(deps: PayrollDeps, rule: Pick<RuleRow, "id" | "account" | "params" | "lang" | "nextRunAt" | "confirmedAt">): Promise<"ready" | "held" | "skipped" | "already" | "stopped"> {
+export async function runPayday(deps: PayrollDeps, rule: Pick<RuleRow, "id" | "account" | "params" | "lang" | "nextRunAt" | "confirmedAt">): Promise<"ready" | "held" | "skipped" | "already" | "stopped" | "paid"> {
   const parsed = PayrollParams.safeParse(rule.params);
   if (!parsed.success || !rule.nextRunAt) {
     await deps.stop(rule.id, "The schedule could not be read. Create it again.");
@@ -164,11 +205,69 @@ export async function runPayday(deps: PayrollDeps, rule: Pick<RuleRow, "id" | "a
   await deps.finish(run.id, { status: day.status, note: day.status === "held" ? heldNote(day) : null });
   const usdt = await deps.usdtBalance(rule.account).catch(() => null);
   const lang = asLang(rule.lang);
+  if (day.status === "ready" && p.autopay && deps.pay) {
+    // Recorded as ready first: if anything stops part-way, the app's home still offers what's left.
+    const results = await deps.pay(rule.account, p, day.fills, lang);
+    const paid = results.filter((r) => r.status === "paid").length;
+    if (paid === p.payees.length) await deps.finish(run.id, { status: "done", note: `agent paid ${paid}/${p.payees.length}` });
+    await deps.tell(rule.account, paidText(lang, p, results), lang);
+    return paid === p.payees.length ? "paid" : "ready";
+  }
   await deps.tell(rule.account, paydayText(lang, p, day, usdt), lang);
   return day.status;
 }
 
-/** Starts the runner (no key and no spending, so it is always on); returns its stop function. */
+/**
+ * "Pay for me", when AGENT_PAYOUTS=live with the pay guard, the operator key and the attribution code.
+ * Off otherwise: ready paydays are then only announced, and the payer pays them.
+ */
+function agentPayouts(s: ReturnType<typeof getServices>): Pick<PayrollDeps, "pay"> {
+  const env = loadEnv();
+  if (env.AGENT_PAYOUTS !== "live") return {};
+  if (!env.PAY_GUARD_ADDRESS || !env.ARBOLITO_OPERATOR_PRIVATE_KEY || !env.ATTRIBUTION_CODE) {
+    log("[agent-pay] AGENT_PAYOUTS=live but PAY_GUARD_ADDRESS, the operator key or ATTRIBUTION_CODE is missing: off");
+    return {};
+  }
+  const guard = env.PAY_GUARD_ADDRESS as Address;
+  const operator = privateKeyToAccount(env.ARBOLITO_OPERATOR_PRIVATE_KEY as Hex);
+  const walletClient = makeWalletClient(operator);
+  const usdt = TOKENS.USDT.address as Address;
+  const NO_CAP = { maxActionMicros: 2n ** 128n, maxDailyMicros: 2n ** 128n };
+  const d: AgentPayDeps = {
+    guard,
+    quote: (r) => s.miniapp.quote(r),
+    prepare: (r) => s.miniapp.agentPrepare(r),
+    submit: (r) => s.miniapp.agentSubmit(r),
+    proof: (account) => payGuardTakerProof(operator, guard, account, 42220, takerControlNonce(), Date.now()),
+    async send(data, purpose) {
+      try {
+        // Gas in CELO while the operator holds some, else in USD₮ (Celo fee abstraction), as for rules.
+        const celo = await s.chain.getBalance({ address: operator.address }).catch(() => 0n);
+        const feeCurrency = celo < 100_000_000_000_000_000n ? ("USDT" as const) : undefined;
+        const block = await s.chain.getBlock();
+        const tip = await s.chain.estimateMaxPriorityFeePerGas();
+        const base = block.baseFeePerGas ?? (await s.chain.getGasPrice());
+        // The payer's own money, bounded by their onchain limits: the guard's caps apply, not ours.
+        const res = await sendGuarded({ mode: "live", live: true, publicClient: s.chain, walletClient, to: guard, data, usdMicros: 0n, purpose, caps: NO_CAP, ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }) });
+        return { ok: true, hash: res.hash };
+      } catch (e) {
+        if (e instanceof BroadcastError) return { ok: false, hash: e.hash, outcome: e.outcome, error: e.message };
+        const err = e as Error & { shortMessage?: string };
+        return { ok: false, outcome: "not-sent", error: err.shortMessage ?? err.message };
+      }
+    },
+    staged: (account) => s.chain.readContract({ address: guard, abi: payGuardAbi, functionName: "staged", args: [account, usdt] }),
+    stageData: encodePayGuardStage,
+    unstageData: encodePayGuardUnstage,
+    maxUsdMicros: BigInt(Math.round(env.AGENT_PAYOUT_MAX_USD * 1_000_000)),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log,
+  };
+  log(`[agent-pay] on: guard ${guard}, operator ${operator.address}, up to US$ ${env.AGENT_PAYOUT_MAX_USD} a payment`);
+  return { pay: (account, p, fills, lang) => payPayday(d, account as Address, p.payees, fills, lang) };
+}
+
+/** Starts the runner; returns its stop function. Announcing paydays needs no key and spends nothing. */
 export function startPayrollRunner(api: Api): () => void {
   const s = getServices();
   const OPEN: Record<Lang, string> = { es: "Abrir Arbolito", pt: "Abrir o Arbolito", en: "Open Arbolito" };
@@ -201,6 +300,7 @@ export function startPayrollRunner(api: Api): () => void {
     },
     now: Date.now,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    ...agentPayouts(s),
   };
   let busy = false;
   const tick = async () => {

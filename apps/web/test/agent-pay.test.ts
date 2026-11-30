@@ -1,12 +1,12 @@
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, type Address, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
 import { TOKENS } from "@arbolito/config";
-import { payGuardAbi } from "@arbolito/chain";
+import { payGuardAbi, withAttribution } from "@arbolito/chain";
 import type { ProofBundle } from "@arbolito/proof";
 import { agentPrepare, agentSubmit, payGuardPlan } from "../src/lib/miniapp/server/agent-pay";
 import { ApiFailure } from "../src/lib/miniapp/server/errors";
 import { createQuote } from "../src/lib/miniapp/server/quote";
-import { ACCOUNT, OTHER, SWAP_DATA, firmQuote, makeRig, transferLog, txHash } from "./miniapp-helpers";
+import { ACCOUNT, CODE, OTHER, SWAP_DATA, firmQuote, makeRig, transferLog, txHash } from "./miniapp-helpers";
 
 const PG = "0x00000000000000000000000000000000000a6e01" as Address;
 const OP = "0x00000000000000000000000000000000000a6e02" as Address;
@@ -107,7 +107,7 @@ describe("agent payouts through ArbolitoPayGuard", () => {
       data: encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }], [USDT, OP, 2_000_000n, received, received, 3_000n * 10n ** 18n]),
     };
     const hash = txHash(77);
-    rig.chain.setTx(hash, { from: OP, to: PG, input: prep.call.data as Hex, logs: [transferLog(WARS, PG, OTHER, received), paid] });
+    rig.chain.setTx(hash, { from: OP, to: PG, input: withAttribution(prep.call.data as Hex, CODE), logs: [transferLog(WARS, PG, OTHER, received), paid] });
     const res = await agentSubmit(rig.deps, { quoteId: q.quoteId, account: ACCOUNT, txHash: hash });
     expect(res.receiptId).toBeTruthy();
     const r = rig.store.receipts.find((x) => x.id === res.receiptId)! as unknown as { bundle: ProofBundle };
@@ -125,7 +125,7 @@ describe("agent payouts through ArbolitoPayGuard", () => {
     const q = await quote(rig);
     const prep = await agentPrepare(rig.deps, { quoteId: q.quoteId, account: ACCOUNT, takerProof: PROOF });
     const hash = txHash(78);
-    rig.chain.setTx(hash, { from: OTHER, to: PG, input: prep.call.data as Hex, logs: [] });
+    rig.chain.setTx(hash, { from: OTHER, to: PG, input: withAttribution(prep.call.data as Hex, CODE), logs: [] });
     expect((await failure(agentSubmit(rig.deps, { quoteId: q.quoteId, account: ACCOUNT, txHash: hash }))).message).toContain("operator");
     expect(rig.store.receipts).toHaveLength(0);
   });

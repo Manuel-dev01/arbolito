@@ -133,7 +133,7 @@ export async function agentPrepare(deps: MiniappDeps, req: z.infer<typeof AgentP
     agent: { guard: pg.address, operator: pg.operator },
   };
   if (!(await store.updateQuote(row.id, { status: "prepared", prepared }, ["quoted"]))) await cancel(badRequest("This quote was already used.", 409));
-  return { quoteId: row.id, call: { to: call.to, data: call.data }, buyAmount: buyAmount.toString(), takerPays: takerPays.toString(), expiresAt: prepared.expiresAt };
+  return { quoteId: row.id, call: { to: call.to, data: call.core }, buyAmount: buyAmount.toString(), takerPays: takerPays.toString(), expiresAt: prepared.expiresAt };
 }
 
 /** POST /agent/submit: the operator's fill, checked onchain, becomes the payee's receipt. */

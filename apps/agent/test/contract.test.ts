@@ -10,7 +10,7 @@ import * as mine from "../src/contract";
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { io: "input" });
 
 describe("Mini App contract mirror", () => {
-  it.each(["Sym", "Lang", "ApiErrorCode", "ApiError", "Reference", "QuoteRequest", "QuoteResponse", "ReceiptStatus", "ReceiptResponse"] as const)("%s matches the web contract", (name) => {
+  it.each(["Sym", "Lang", "ApiErrorCode", "ApiError", "Reference", "QuoteRequest", "QuoteResponse", "ReceiptStatus", "ReceiptResponse", "GuardTakerProof", "AgentPrepareRequest", "AgentPrepareResponse", "AgentSubmitRequest", "SubmitResponse"] as const)("%s matches the web contract", (name) => {
     expect(schema(mine[name] as z.ZodType)).toEqual(schema(web[name] as z.ZodType));
   });
 

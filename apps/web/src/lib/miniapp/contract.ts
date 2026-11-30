@@ -175,7 +175,7 @@ export const GuardTakerProof = z.object({ nonce: Hex, issuedAt: z.number().int()
 export const AgentPrepareRequest = z.object({ quoteId: z.string().uuid(), account: Address, takerProof: GuardTakerProof });
 export const AgentPrepareResponse = z.object({
   quoteId: z.string().uuid(),
-  /** The fill, tagged: the operator sends it to the guard. */
+  /** The fill, untagged: the operator's sender appends the attribution and sends it to the guard. */
   call: z.object({ to: Address, data: Hex }),
   buyAmount: Atomic,
   takerPays: Atomic,

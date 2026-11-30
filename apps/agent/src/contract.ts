@@ -81,3 +81,21 @@ export function parseSym(input: string): Sym | null {
   const norm = input.trim().toLowerCase().replace("₮", "t");
   return SYMBOLS.find((s) => s.toLowerCase() === norm) ?? null;
 }
+
+// ── Agent payouts through ArbolitoPayGuard (mirrored from the web contract) ──
+export const GuardTakerProof = z.object({ nonce: Hex, issuedAt: z.number().int(), signature: z.string().regex(/^0x[0-9a-fA-F]{170}$/) });
+export const AgentPrepareRequest = z.object({ quoteId: z.string().uuid(), account: Address, takerProof: GuardTakerProof });
+export const AgentPrepareResponse = z.object({
+  quoteId: z.string().uuid(),
+  /** The fill, untagged: the operator's sender appends the attribution and sends it to the guard. */
+  call: z.object({ to: Address, data: Hex }),
+  buyAmount: Atomic,
+  takerPays: Atomic,
+  expiresAt: z.string(),
+});
+export const AgentSubmitRequest = z.object({ quoteId: z.string().uuid(), account: Address, txHash: Hex });
+export const SubmitResponse = z.object({ receiptId: z.string().uuid(), status: ReceiptStatus, url: z.string() });
+export type AgentPrepareRequest = z.infer<typeof AgentPrepareRequest>;
+export type AgentPrepareResponse = z.infer<typeof AgentPrepareResponse>;
+export type AgentSubmitRequest = z.infer<typeof AgentSubmitRequest>;
+export type SubmitResponse = z.infer<typeof SubmitResponse>;
