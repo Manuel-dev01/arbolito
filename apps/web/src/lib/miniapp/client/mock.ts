@@ -64,6 +64,33 @@ export function parseMockChat(text: string, fallbackAmount: string): { from: Sym
   return { from, to, amount: m?.[3] ? String(Number(raw) * 1000) : raw };
 }
 
+/**
+ * The demo chat's reading of "pay Ada ₦5,000 and Chinedu 10 dollars": each saved contact named, with
+ * the amount after their name. A local amount (naira, Colombian pesos) must arrive exactly; anything
+ * else is dollars. Null when fewer than one contact with an amount is named, or it isn't a payment.
+ */
+export function parseMockPayout(text: string, contacts: { name: string; address: string | null; receive?: Sym }[]): { name: string; address: string; to: Sym; usd?: string; exact?: string }[] | null {
+  const said = text.toLowerCase();
+  // Not \b: "pagá" ends in a letter JavaScript doesn't count as a word character.
+  if (!/(?:^|\s)(pay|pagá|paga|pague)(?=\s|$)/.test(said)) return null;
+  const local = contacts.filter((c) => c.address && c.receive && !["USDT", "USAT", "USDC"].includes(c.receive));
+  const at = local
+    .map((c) => ({ c, i: said.indexOf(c.name.toLowerCase().split(" ")[0]!) }))
+    .filter((x) => x.i >= 0)
+    .sort((a, b) => a.i - b.i);
+  const items = at.flatMap(({ c, i }, n) => {
+    const seg = said.slice(i, at[n + 1]?.i ?? said.length);
+    const m = /(₦|us\$|\$)?\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:\s?(k)\b)?/.exec(seg);
+    if (!m) return [];
+    const raw = m[2]!.replace(/,/g, "");
+    const amount = m[3] ? String(Number(raw) * 1000) : raw;
+    const sym = symIn((m[1] ?? "") + seg.slice(m.index + m[0].length, m.index + m[0].length + 12));
+    const exact = sym !== undefined && sym !== "USDT" && sym === c.receive && (c.receive === "cNGN" || c.receive === "wCOP");
+    return [{ name: c.name, address: c.address!, to: c.receive!, ...(exact ? { exact: amount } : { usd: amount }) }];
+  });
+  return items.length ? items : null;
+}
+
 /** Clearly fake demo account (never a real wallet). */
 export const MOCK_ACCOUNT: Address = "0x5a1c1a000000000000000000000000000000a4b0";
 
@@ -412,6 +439,15 @@ export function createMockServer(scenario: MockScenario) {
       const lang = (body.lang as Lang) ?? "es";
       const text = typeof body.text === "string" ? body.text : null;
       const transcript = text ? null : lang === "pt" ? "troca 200 reais por pesos" : lang === "en" ? "change 100 dollars to pesos" : "pasá 100 dólares a pesos";
+      const people = text ? parseMockPayout(text, (body.contacts as { name: string; address: string | null; receive?: Sym }[] | undefined) ?? []) : null;
+      if (people) {
+        const items = people.map((p) => {
+          const q = mockQuote("USDT", p.to, p.usd ?? "1", undefined, 48_000, p.exact);
+          return { recipient: p.address, name: p.name, to: p.to, ...(p.exact ? { exact: p.exact } : { usd: p.usd! }), amountIn: q.amountIn, amountOut: q.expectedOut, via: p.to === "cNGN" || p.to === "wCOP" ? "Textile" : "Uniswap" };
+        });
+        const reply = lang === "pt" ? "Preparei o pagamento. Revise e confirme cada um no MiniPay." : lang === "en" ? "Here's the payout. Review it and confirm each payment in MiniPay." : "Te preparé el pago. Revisalo y confirmá cada uno en MiniPay.";
+        return json(200, { transcript, reply, quotes: [], payouts: [{ id: uuid(), items, totalIn: items.reduce((n, i) => n + BigInt(i.amountIn), 0n).toString() }] });
+      }
       const { from, to, amount: amt } = parseMockChat(text ?? transcript ?? "", lang === "pt" ? "200" : "100");
       if (fail === "no_route") return json(200, { transcript, reply: lang === "en" ? "No market right now for that pair." : "Ahora no hay mercado para ese cambio.", quotes: [] });
       const q = mockQuote(from, to, amt);

@@ -673,6 +673,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
             { id: newId(), kind: "bot", text: r.reply },
             ...r.quotes.map((q): ChatMsg => ({ id: newId(), kind: "quote", quote: q, at: Date.now(), status: "live" })),
             ...(r.sends ?? []).map((send): ChatMsg => ({ id: newId(), kind: "send", send })),
+            ...(r.payouts ?? []).map((payout): ChatMsg => ({ id: newId(), kind: "payout", payout })),
             ...(r.rules ?? []).map((rule): ChatMsg => ({ id: newId(), kind: "rule", rule, status: "draft" })),
           ],
         }));
@@ -830,6 +831,19 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     setSend({ contactId: recipient.id, recipient, draftId: m.id, pay: CUR_OF[d.from], from: d.from, to: d.to, amount: d.amount, quote: d.quote, quoteAt: Date.now(), busy: false });
     go("send-quote");
   }, [chat.msgs, contacts, send.busy, setSend, go]);
+
+  const chatReviewPayout = useCallback((msgId: string) => {
+    const m = chat.msgs.find((x) => x.id === msgId);
+    if (!m || m.kind !== "payout" || payout.running) return;
+    // Only saved contacts that can be paid, matched by wallet: the review shows exactly these.
+    const rows = m.payout.items.flatMap((i) => {
+      const c = contacts.find((x) => x.address?.toLowerCase() === i.recipient.toLowerCase() && x.cur !== "USD");
+      return c ? [{ contactId: c.id, typed: i.exact ?? i.usd ?? "", exact: i.exact !== undefined }] : [];
+    });
+    if (!rows.length) return;
+    payout.prefill(rows);
+    go("payout");
+  }, [chat.msgs, contacts, payout, go]);
 
   const chatCancel = useCallback(
     (msgId: string) => {
@@ -1104,6 +1118,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     cancelRule: (id) => void cancelRule(id),
     chatAlts,
     chatReviewSend,
+    chatReviewPayout,
     editAuto: (next) => {
       // Start from what the guard has now: its contacts on, and its own limits (a preset when they match one).
       const allowed = new Set((auto?.contacts ?? []).map((a) => a.toLowerCase()));

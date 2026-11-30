@@ -107,6 +107,27 @@ function ChatSendCard({ m }: { m: Extract<ChatMsg, { kind: "send" }> }) {
   </div>;
 }
 
+/** A payout the chat drafted. Review opens Pay several people with the amounts filled in; it never pays. */
+function ChatPayoutCard({ m }: { m: Extract<ChatMsg, { kind: "payout" }> }) {
+  const { t, lang, chatReviewPayout } = useApp();
+  const p = m.payout;
+  return <div className="mp-chat-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+    <span className="mp-kicker">{t.hPayout}</span>
+    {p.items.map((i) => (
+      <div key={i.recipient} className="mp-between" style={{ gap: 12, alignItems: "baseline" }}>
+        <span style={{ fontWeight: 600 }}>{i.name}</span>
+        <span className="mp-col" style={{ alignItems: "flex-end", gap: 2 }}>
+          <strong>{i.exact !== undefined ? "" : "≈ "}{fmtSym(i.amountOut, i.to, lang)}</strong>
+          <span className="mp-small">{i.exact !== undefined ? "≈ " : ""}{fmtSym(i.amountIn, "USDT", lang)}{i.via ? ` · ${fill(t.poVia, { v: i.via })}` : ""}</span>
+        </span>
+      </div>
+    ))}
+    <div className="mp-between" style={{ borderTop: "1px dashed var(--hairline)", paddingTop: 10 }}><span>{t.sendLbl}</span><strong>≈ {fmtSym(p.totalIn, "USDT", lang)}</strong></div>
+    <span className="mp-small">{t.poChatNote}</span>
+    <button type="button" className="mp-btn" onClick={() => chatReviewPayout(m.id)}>{t.poReview}</button>
+  </div>;
+}
+
 /** A drafted automatic rule: the user turns it on by signing its text in MiniPay. */
 function ChatRule({ m }: { m: Extract<ChatMsg, { kind: "rule" }> }) {
   const { t, chatRuleConfirm } = useApp();
@@ -197,6 +218,8 @@ function Message({ m, now }: { m: ChatMsg; now: number }) {
       );
     case "send":
       return <ChatSendCard m={m} />;
+    case "payout":
+      return <ChatPayoutCard m={m} />;
     case "rule":
       return <ChatRule m={m} />;
     case "cancel":

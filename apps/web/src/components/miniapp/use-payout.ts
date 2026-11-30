@@ -44,6 +44,8 @@ export interface PayoutCtx {
   setExact(contactId: string, on: boolean): void;
   amounts: Record<string, string>;
   setAmount(contactId: string, typed: string): void;
+  /** Replaces every typed amount (a payout the chat drafted). */
+  prefill(rows: { contactId: string; typed: string; exact: boolean }[]): void;
   review: PayoutItem[] | null;
   reviewing: boolean;
   run: PayoutRun | null;
@@ -137,6 +139,13 @@ export function usePayout(
 
   const setAmount = useCallback((id: string, typed: string) => {
     setAmounts((a) => ({ ...a, [id]: typed }));
+    setReview(null);
+    setPayday(null);
+  }, []);
+
+  const prefill = useCallback((rows: { contactId: string; typed: string; exact: boolean }[]) => {
+    setAmounts(Object.fromEntries(rows.map((r) => [r.contactId, r.typed])));
+    setExactState(Object.fromEntries(rows.map((r) => [r.contactId, r.exact])));
     setReview(null);
     setPayday(null);
   }, []);
@@ -269,6 +278,7 @@ export function usePayout(
     setExact,
     amounts,
     setAmount,
+    prefill,
     review,
     reviewing,
     run,

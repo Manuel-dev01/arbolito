@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 import type { z } from "zod";
-import type { ChatSend, Sym } from "../../lib/miniapp/contract";
+import type { ChatPayout, ChatSend, Sym } from "../../lib/miniapp/contract";
 import type { ApiClient, AutoStatus, Balances, Quote, Rates, Rule } from "../../lib/miniapp/client/api";
 import type { ExecResult, ExecStage } from "../../lib/miniapp/client/execute";
 import type { Cur, Lang } from "../../lib/miniapp/client/format";
@@ -93,6 +93,7 @@ export type ChatMsg =
   | { id: string; kind: "done"; title: string; text: string; receiptId: string | null }
   | { id: string; kind: "cancel"; quoteMsgId: string }
   | { id: string; kind: "send"; send: z.infer<typeof ChatSend>; used?: boolean }
+  | { id: string; kind: "payout"; payout: z.infer<typeof ChatPayout> }
   | { id: string; kind: "rule"; rule: Rule; status: "draft" | "busy" | "active" };
 
 export interface AppCtx {
@@ -164,6 +165,8 @@ export interface AppCtx {
   setRecording(r: boolean): void;
   chatConfirm(msgId: string): void;
   chatReviewSend(msgId: string): void;
+  /** Opens Pay several people with a chat-drafted payout's amounts. */
+  chatReviewPayout(msgId: string): void;
   chatCancel(msgId: string): void;
   chatRefresh(msgId: string): void;
   /** Turns a drafted rule on: the user signs its text in MiniPay. */

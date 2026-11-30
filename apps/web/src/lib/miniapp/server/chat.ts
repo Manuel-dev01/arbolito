@@ -6,14 +6,14 @@ import { formatUsd, readGuardV2Budget } from "@arbolito/chain";
 import { LlmConfigError, LlmError, TOKEN_SYMBOLS, ToolUserError, detectLanguage, runAgentTurn, type ToolHandlers } from "@arbolito/llm";
 import { parseRule } from "@arbolito/rules";
 import { erc20Abi, effectiveRate, fiatOf, fmtAmount, referenceRate } from "@arbolito/router";
-import type { ChatRequest, ChatResponse, ChatSend, QuoteResponse, RuleCard, Sym } from "../contract";
-import { DOLLAR_FEE_RESERVE } from "../contract";
+import type { ChatPayout, ChatRequest, ChatResponse, ChatSend, QuoteResponse, RuleCard, Sym } from "../contract";
+import { DOLLAR_FEE_RESERVE, EXACT_OUT } from "../contract";
 import type { MiniappDeps } from "./deps";
 import { ApiFailure, badRequest, notReady, rateLimited, upstream } from "./errors";
 import { checkFeeReserve, networkFeeBalance } from "./fees";
 import { logError } from "./http";
 import { readBalances } from "./market";
-import { createQuote, parseAmount, planQuote, type PlannedQuote } from "./quote";
+import { createQuote, parseAmount, planExactOut, planQuote, routeKind, type PlannedQuote } from "./quote";
 import { draftRule, listRulesRes } from "./rules";
 import type { UserRow } from "./store";
 
@@ -71,6 +71,7 @@ export interface ChatContext {
   /** The phone's contacts that have a wallet. */
   contacts: { name: string; address: string | null; receive?: z.infer<typeof Sym> }[];
   sends?: z.infer<typeof ChatSend>[];
+  payouts?: z.infer<typeof ChatPayout>[];
   /** Only addresses supplied by user messages, never tool/assistant output. */
   userAddresses?: string[];
   /** Rule drafts made this turn (rendered as cards). */
@@ -164,6 +165,50 @@ export function buildChatHandlers(
       } catch (err) { return asToolError(err); }
     },
 
+    async prepare_payout(args) {
+      const LOCAL = new Set<string>(["cNGN", "wARS", "wBRL", "wCOP", "wMXN"]);
+      const seen = new Set<string>();
+      const people = args.payments.map((p) => {
+        const matches = ctx.contacts.filter((c) => norm(c.name) === norm(p.recipient));
+        if (matches.length > 1) throw new ToolUserError(`More than one saved contact is called "${p.recipient}". Ask which one, or ask them to use Pay several people in Send.`, "bad_request");
+        const c = matches[0];
+        if (!c) throw new ToolUserError(`No saved contact called "${p.recipient}". Use list_contacts and ask which saved name they mean.`, "bad_request");
+        if (!c.address) throw new ToolUserError(`"${c.name}" needs a wallet attached first: in Send, pick them from MiniPay contacts.`, "bad_request");
+        if (!c.receive || !LOCAL.has(c.receive)) throw new ToolUserError(`"${c.name}" receives dollars. A payout pays each person in their own currency (naira, pesos or reais); use prepare_send for dollars.`, "bad_request");
+        const address = c.address.toLowerCase();
+        if (address === account.toLowerCase()) throw new ToolUserError("A payout can't pay the wallet that pays it.", "bad_request");
+        if (seen.has(address)) throw new ToolUserError(`"${c.name}" appears twice. One payment per person.`, "bad_request");
+        seen.add(address);
+        if (p.amountUsd !== undefined && Number(p.amountUsd) < 1) throw new ToolUserError("The minimum per person is US$ 1.", "below_minimum");
+        if (p.exactLocal !== undefined && !EXACT_OUT.includes(c.receive)) throw new ToolUserError(`An exact amount works only in naira and Colombian pesos. For ${c.name}, give a dollar amount.`, "bad_request");
+        return { c: c as { name: string; address: string; receive: Sym }, p };
+      });
+      try {
+        const items: z.infer<typeof ChatPayout>["items"] = [];
+        // One after another: a handful of free quotes, never a burst.
+        for (const { c, p } of people) {
+          const q = p.exactLocal !== undefined
+            ? await planExactOut(deps, "USDT", c.receive, parseAmount(c.receive, p.exactLocal), account)
+            : await planQuote(deps, "USDT", c.receive, parseAmount("USDT", p.amountUsd!), account, { payment: true });
+          const kind = routeKind(q.route);
+          items.push({ recipient: c.address.toLowerCase(), name: c.name, to: c.receive, ...(p.exactLocal !== undefined ? { exact: p.exactLocal } : { usd: p.amountUsd! }), amountIn: q.route.amountIn.toString(), amountOut: q.route.expectedOut.toString(), via: kind === "textile" ? "Textile" : kind === "uniswap" ? "Uniswap" : null });
+        }
+        const payout = { id: randomUUID(), items, totalIn: items.reduce((n, i) => n + BigInt(i.amountIn), 0n).toString() };
+        (ctx.payouts ??= []).push(payout);
+        return {
+          data: {
+            status: "pending_review",
+            payments: items.map((i) => ({ to: i.name, youPay: fmtAmount(TOKENS.USDT.address, BigInt(i.amountIn)), theyGet: fmtAmount(TOKENS[i.to].address, BigInt(i.amountOut)), exact: i.exact !== undefined, via: i.via })),
+            total: fmtAmount(TOKENS.USDT.address, BigInt(payout.totalIn)),
+            note: "A payout card is shown. Review payout opens the batch review with these amounts; each payment then gets a fresh firm price and the user confirms each one in MiniPay. Nothing has moved. Prices here are estimates. After paying, the user can tap Repeat this payout on a schedule.",
+          },
+          card: { kind: "payout", id: payout.id },
+        };
+      } catch (err) {
+        return asToolError(err);
+      }
+    },
+
     async prepare_scheduled_send(args) {
       const c = ctx.contacts.find((x) => norm(x.name) === norm(args.contact));
       if (!c?.address) {
@@ -242,7 +287,7 @@ export function buildChatHandlers(
     async help() {
       return {
         data: {
-          can: ["check balances", "quote and convert pesos, reais, naira and dollars", "deposit and cash-out links via Ripio", "show receipts after a conversion", "list saved contacts and prepare sends for review in MiniPay", "pay several people at once and schedule paydays (on the Send screen: Pay several people; not from this chat)"],
+          can: ["check balances", "quote and convert pesos, reais, naira and dollars", "deposit and cash-out links via Ripio", "show receipts after a conversion", "list saved contacts and prepare sends for review in MiniPay", "pay several people at once, each in their own currency (prepare_payout; or Send → Pay several people), then schedule paydays"],
           tokens: TOKEN_SYMBOLS,
         },
       };
@@ -281,7 +326,7 @@ export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatReques
   const history = await store.loadHistory(user.id, HISTORY_LIMIT);
   const quotes: z.infer<typeof QuoteResponse>[] = [];
   const ctx: ChatContext = {
-    contacts: req.contacts ?? [], rules: [], sends: [],
+    contacts: req.contacts ?? [], rules: [], sends: [], payouts: [],
     userAddresses: [...history.filter((m) => m.role === "user").map((m) => typeof m.content === "string" ? m.content : ""), userText].flatMap((s) => s.match(/0x[0-9a-fA-F]{40}\b/g) ?? []),
   };
   let result;
@@ -304,5 +349,5 @@ export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatReques
     throw err;
   }
   await store.appendHistory(user.id, result.messages);
-  return { transcript, reply: result.text, quotes, rules: ctx.rules, sends: ctx.sends ?? [] };
+  return { transcript, reply: result.text, quotes, rules: ctx.rules, sends: ctx.sends ?? [], payouts: ctx.payouts ?? [] };
 }

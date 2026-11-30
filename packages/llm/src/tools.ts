@@ -101,6 +101,29 @@ export const toolSchemas = {
     receive: z.enum(RULE_TOKENS).optional().describe("Currency the contact receives (default USDT). wARS/wBRL/USAT/USDC are bought with the USDT first."),
     dayOfMonth: z.number().int().min(1).max(28).describe("Day of the month it runs (1–28)."),
   }),
+  prepare_payout: z.strictObject({
+    payments: z
+      .array(
+        z
+          .strictObject({
+            recipient: z.string().trim().min(1).max(40).describe("A saved contact's name exactly as the user wrote it."),
+            amountUsd: z
+              .string()
+              .regex(/^\d{1,6}(\.\d{1,2})?$/, 'plain decimal, e.g. "10" or "12.5"')
+              .optional()
+              .describe("US dollars to spend on this person (at least 1). Omit when the user named the amount that must arrive."),
+            exactLocal: z
+              .string()
+              .regex(/^\d{1,9}(\.\d{1,2})?$/, 'plain decimal, e.g. "75000"')
+              .optional()
+              .describe("The exact amount of the contact's own currency that must arrive (e.g. naira: \"75000\"). Naira and Colombian pesos only."),
+          })
+          .refine((p) => (p.amountUsd === undefined) !== (p.exactLocal === undefined), "pass amountUsd or exactLocal, not both"),
+      )
+      .min(1)
+      .max(20)
+      .describe("Every payment in one call: one entry per person."),
+  }),
   prepare_payday_split: z.strictObject({
     percent: z.number().int().min(1).max(90).describe("Share of each incoming payment to change, in percent."),
     to: z.enum(["wARS", "wBRL", "USAT", "USDC"]).describe("Currency to change that share into."),
@@ -140,6 +163,8 @@ const descriptions: Record<ToolName, string> = {
   get_receipt: "Fetch a verifiable receipt of a past transaction by id. Read-only.",
   prepare_scheduled_send:
     "Draft a monthly automatic payment to a saved contact (e.g. rent, sending money to family), optionally converted to pesos or reais. Creates a rule card the user turns on by signing it in MiniPay; nothing runs until then. Needs \"Let Arbolito act for you\" on, with that contact allowed there; every run stays within the user's limits.",
+  prepare_payout:
+    "Prepare a payout to several saved contacts at once (payroll, contractors, family): each person gets their own currency (naira, pesos or reais), priced on Textile FX or Uniswap. Creates a payout card; Review payout opens the batch review, where each payment gets a fresh firm price and the user confirms each one in MiniPay. It does NOT pay anyone. After paying, the user can repeat it on a schedule.",
   prepare_payday_split:
     "Draft a payday rule: when a USDT payment of at least minIncomingUsd arrives from someone else, change percent of it into another currency. Creates a rule card the user turns on by signing it in MiniPay; nothing runs until then. Needs \"Let Arbolito act for you\" on.",
   prepare_peso_guardian:

@@ -49,6 +49,43 @@ describe("POST /chat (fake LLM, fake STT)", () => {
     expect(rig.chain.txs.size).toBe(0); // even preparation does not broadcast
   });
 
+  it("drafts a payout to saved contacts without paying anyone", async () => {
+    const SECOND = "0x00000000000000000000000000000000000000b2";
+    const llm = new ScriptedLlm([
+      { toolCalls: [{ name: "prepare_payout", args: { payments: [{ recipient: "mama", amountUsd: "2" }, { recipient: "Juan", amountUsd: "3" }] } }] },
+      { content: "Review the payout." },
+    ]);
+    const rig = makeRig({ llm: () => llm });
+    const contacts = [{ name: "Mamá", address: OTHER, receive: "wARS" as const }, { name: "Juan", address: SECOND, receive: "wARS" as const }];
+    const res = ChatResponse.parse(await chatTurn(rig.deps, { account: ACCOUNT, lang: "en", text: "pay mama 2 dollars and Juan 3", contacts }, "1.1.1.1"));
+    expect(res.quotes).toEqual([]);
+    expect(res.payouts).toHaveLength(1);
+    expect(res.payouts[0]!.items).toMatchObject([
+      { recipient: OTHER.toLowerCase(), name: "Mamá", to: "wARS", usd: "2", amountIn: "2000000" },
+      { recipient: SECOND, name: "Juan", to: "wARS", usd: "3", amountIn: "3000000" },
+    ]);
+    expect(res.payouts[0]!.totalIn).toBe("5000000");
+    expect(rig.store.quotes).toHaveLength(0); // nothing stored to confirm: the batch review prices again
+    expect(rig.chain.txs.size).toBe(0);
+    const tool = JSON.parse(llm.requests[1]!.messages.find((m) => m.role === "tool")!.content as string);
+    expect(tool).toMatchObject({ status: "pending_review", total: "5 USDT" });
+  });
+
+  it.each([
+    ["a dollar contact", [{ recipient: "Dad", amountUsd: "2" }], [{ name: "Dad", address: "0x00000000000000000000000000000000000000c3", receive: "USDT" }], "receives dollars"],
+    ["an exact peso amount", [{ recipient: "Mamá", exactLocal: "5000" }], [{ name: "Mamá", address: "0x00000000000000000000000000000000000000c3", receive: "wARS" }], "naira and Colombian pesos"],
+    ["the same person twice", [{ recipient: "Mamá", amountUsd: "2" }, { recipient: "mama", amountUsd: "2" }], [{ name: "Mamá", address: "0x00000000000000000000000000000000000000c3", receive: "wARS" }], "appears twice"],
+    ["an unknown name", [{ recipient: "Zoe", amountUsd: "2" }], [], "No saved contact"],
+    ["under a dollar", [{ recipient: "Mamá", amountUsd: "0.5" }], [{ name: "Mamá", address: "0x00000000000000000000000000000000000000c3", receive: "wARS" }], "minimum"],
+  ] as const)("refuses %s", async (_label, payments, contacts, message) => {
+    const llm = new ScriptedLlm([{ toolCalls: [{ name: "prepare_payout", args: { payments } }] }, { content: "Sorry." }]);
+    const rig = makeRig({ llm: () => llm });
+    const res = await chatTurn(rig.deps, { account: ACCOUNT, lang: "en", text: "pay them", contacts: [...contacts] }, "1.1.1.1");
+    expect(res.payouts).toEqual([]);
+    const tool = llm.requests[1]!.messages.find((m) => m.role === "tool")!.content as string;
+    expect(tool).toContain(message);
+  });
+
   it("keeps a cross-currency send bound to its saved recipient and exact token pair", async () => {
     const llm = new ScriptedLlm([
       { toolCalls: [{ name: "prepare_send", args: { recipient: "mama", token: "USDT", amount: "2" } }] },
@@ -115,7 +152,7 @@ describe("POST /chat (fake LLM, fake STT)", () => {
     expect(JSON.parse(toolMsg.content as string)).toMatchObject({ status: "pending_confirmation", youPay: "10 USDT" });
     // MiniPay chat offers contact lookup, recipient-bound sends and rule drafts.
     expect(llm.requests[0]!.tools!.map((t) => t.function.name).sort()).toEqual(
-      ["list_contacts", "prepare_send", "deposit_info", "get_balances", "get_limits", "get_quote", "help", "list_rules", "prepare_convert", "prepare_payday_split", "prepare_peso_guardian", "prepare_scheduled_send", "withdraw_guide"].sort(),
+      ["list_contacts", "prepare_send", "prepare_payout", "deposit_info", "get_balances", "get_limits", "get_quote", "help", "list_rules", "prepare_convert", "prepare_payday_split", "prepare_peso_guardian", "prepare_scheduled_send", "withdraw_guide"].sort(),
     );
 
     // History: a MiniPay-only user keyed by the wallet, and the turn stored.

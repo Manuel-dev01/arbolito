@@ -284,6 +284,29 @@ export const ChatSend = z.object({
   quote: QuoteResponse.nullable(),
 });
 
+/** A payout the chat drafted: Review payout opens Pay several people with these amounts filled in. Prices are indicative. */
+export const ChatPayout = z.object({
+  id: z.string().uuid(),
+  items: z
+    .array(
+      z.object({
+        recipient: Address,
+        name: z.string().min(1).max(64),
+        to: Sym,
+        /** Dollars to spend, or the exact local amount that must arrive: one of the two. */
+        usd: HumanAmount.optional(),
+        exact: HumanAmount.optional(),
+        /** Indicative, from a free quote: USDT in (6 decimals) and local currency out. */
+        amountIn: Atomic,
+        amountOut: Atomic,
+        via: z.enum(["Textile", "Uniswap"]).nullable(),
+      }),
+    )
+    .min(1)
+    .max(20),
+  totalIn: Atomic,
+});
+
 export const ChatResponse = z.object({
   transcript: z.string().nullable(),
   reply: z.string(),
@@ -292,6 +315,7 @@ export const ChatResponse = z.object({
   /** Rule drafts to render under the reply; Confirm signs the rule in MiniPay (POST /rules/confirm). */
   rules: z.array(RuleCard).default([]),
   sends: z.array(ChatSend).default([]),
+  payouts: z.array(ChatPayout).default([]),
 });
 
 // ── Telegram linking ("Conectá tu MiniPay": 4-digit code shown in both apps) ──
