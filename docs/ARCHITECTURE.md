@@ -201,6 +201,14 @@ sequenceDiagram
 - On a payday the runner claims the run, gets a fresh quote for every payee and compares each currency with the last payday's price. It is **ready**, or **held** with the reason, and the payer is told on Telegram and on the app's home.
 - The payer confirms each payment in their own wallet, as in any batch payout. Anything that may already have gone out is left out of the list.
 
+**"Pay for me"** (`contracts/src/ArbolitoPayGuard.sol`, `apps/agent/src/agent-payouts.ts`, `apps/web/src/lib/miniapp/server/agent-pay.ts`): with it on, the agent pays a ready payday itself on Textile FX.
+
+- Textile's firm quotes are exclusive to their taker onchain, and Textile checks that the taker holds the dollars when it quotes. So **ArbolitoPayGuard is the taker**: a shared, ownerless contract that holds a payer's dollars only for the minute a payment takes.
+- The payer turns it on once, from a schedule's screen: a bounded `USDT.approve(guard)` and `setup`, which sets per-payment and per-day caps, the payees allowed, a minimum rate per currency (the signed price less the tolerance) and the operator with a 30-day expiry. The signed schedule says "pay for me" (`autopay`).
+- Per payment, the bot quotes for the payee, checks the price against the payday's, then `stage`s the dollars into the guard. It signs Textile's TakerControl for taker = the guard; the guard's EIP-1271 accepts the account's active operator. `POST /agent/prepare` takes the firm quote and builds the `fill`. The bot checks the fill pays this payee from this account, then sends it. `POST /agent/submit` checks the fill onchain (sender, target, tag, the guard's `Paid` event) and registers the receipt, as for the payer's own payouts.
+- Whatever is still staged goes back to the payer (`unstage`) in every outcome. A fill can only spend what this payment staged, so an unstage before a late fill makes it revert, and one after finds nothing: no payment can be made twice. An unconfirmed fill is reported, never retried.
+- Gas for these transactions comes from the operator wallet (CELO, or USD₮ through fee abstraction when CELO runs low), never from the payer or the payees. `AGENT_PAYOUTS=live` turns it on; `AGENT_PAYOUT_MAX_USD` caps each payment on our side too (5 by default).
+
 ### 4.4 Another agent pays Arbolito (x402)
 
 ```mermaid

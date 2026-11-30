@@ -1,6 +1,6 @@
 # Arbolito
 
-**Built during this hackathon (from 20 Nov 2026):** naira support, batch payouts, payout statements, exact local amounts, scheduled payroll, the official naira rate, self-trade protection, and edition-2 attribution and metrics. [Review the changes from `9f753b7` to `main`](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main). Edition 1 already supplied the Mini App, Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the maker desk.
+**Built during this hackathon (from 20 Nov 2026):** ArbolitoPayGuard (a new contract that lets the agent pay people on Textile FX itself, within limits the payer sets onchain), payouts drafted from the chat, naira support, batch payouts, payout statements, exact local amounts, scheduled payroll, the official naira rate, self-trade protection, and edition-2 attribution and metrics. [Review the changes from `9f753b7` to `main`](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main). Edition 1 already supplied the Mini App, Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the maker desk.
 
 **Pay people in their own money.** You hold dollars and owe people in Nigeria, Argentina or Brazil. Arbolito is an AI money-changer on Celo: it gets the price, changes the dollars, and each person receives naira, pesos or reais, with a receipt both sides can check. An *arbolito* is the street money-changer of Buenos Aires. This one lives inside MiniPay and on Telegram:
 - It changes and sends **dollars, Argentine pesos, Brazilian reais, Colombian and Mexican pesos and, since edition 2, Nigerian naira** (USDT, wARS, wBRL, wCOP, wMXN, cNGN) at the best route it can find.
@@ -50,7 +50,13 @@ Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile F
 payer's USDT ─► Textile firm quote (RFQ taker) ─► fill in the payer's wallet ─► exact amount forwarded to the payee
                                                         └─► receipt anchored on Celo, naming the payee
 ```
-Naira always goes through Textile FX, its only market. Pesos and reais take the better of Textile and Uniswap. The payer signs everything; the server never holds funds.
+Naira always goes through Textile FX, its only market. A payment to a person takes Textile whenever it is within 0.10% of the best route; otherwise the better of Textile and Uniswap. The server never holds funds.
+
+**Or the agent pays it itself** ("pay for me", through ArbolitoPayGuard):
+```
+payer's USDT ─► stage (into ArbolitoPayGuard, within the payer's caps) ─► Textile firm quote, taker = the guard
+             ─► fill: the guard pays the payee, returns any unspent dollars ─► receipt anchored on Celo
+```
 
 ### What is new
 The last commit before edition 2 was [`9f753b7`](https://github.com/Manuel-dev01/arbolito/commit/9f753b7) (15 November). [Every change since](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main):
@@ -64,9 +70,29 @@ The last commit before edition 2 was [`9f753b7`](https://github.com/Manuel-dev01
 | **Scheduled payroll** | [`8369753`](https://github.com/Manuel-dev01/arbolito/commit/8369753), [`d048f62`](https://github.com/Manuel-dev01/arbolito/commit/d048f62), [`70ebb5b`](https://github.com/Manuel-dev01/arbolito/commit/70ebb5b) | "Every Friday, pay these people". The agent prices the list on the day, holds it if the price is past the payer's limit, and tells them on Telegram. The payer confirms |
 | **Official naira rate** | [`2bd534a`](https://github.com/Manuel-dev01/arbolito/commit/2bd534a) | The Central Bank of Nigeria's rate on quotes and receipts, only on its own date and the next day |
 | **Self-trade guard** | [`50319bd`](https://github.com/Manuel-dev01/arbolito/commit/50319bd) | Our own wallets never take a fill from our own desk |
+| **The agent pays on its own** | [`e418dac`](https://github.com/Manuel-dev01/arbolito/commit/e418dac), [`8151bdc`](https://github.com/Manuel-dev01/arbolito/commit/8151bdc), [`8d9f8cf`](https://github.com/Manuel-dev01/arbolito/commit/8d9f8cf), [`b79ca22`](https://github.com/Manuel-dev01/arbolito/commit/b79ca22), [`903ce43`](https://github.com/Manuel-dev01/arbolito/commit/903ce43) | ArbolitoPayGuard, a new contract: the guard is the Textile FX taker, so the agent can fill a firm quote and pay the payee without the payer signing each payment. The payer sets every limit onchain first (per payment, per day, saved payees, a minimum rate per currency). See [What the agent does on its own](#what-the-agent-does-on-its-own) |
+| **The chat builds the payout** | [`fed4199`](https://github.com/Manuel-dev01/arbolito/commit/fed4199) | "Pay Ada ₦5,000 and Chinedu 10 dollars" becomes a payout card with each price and route; *Review payments* opens the batch with the amounts filled in |
+| **Payments prefer Textile** | [`cc89b1e`](https://github.com/Manuel-dev01/arbolito/commit/cc89b1e) | A payment to a person takes Textile FX when it is within 0.10% of the best route |
 | **Edition-2 tag and metrics** | [`470c09a`](https://github.com/Manuel-dev01/arbolito/commit/470c09a), [`81cf3c6`](https://github.com/Manuel-dev01/arbolito/commit/81cf3c6) | Both codes on user and agent transactions; a view that counts only tagged Textile taker conversions in the track's corridors |
 
 From edition 1: the Mini App and Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the desk. The desk is a Textile **maker**, so nothing it does is part of this entry.
+
+### What the agent does on its own
+| Decision | Where |
+|---|---|
+| Picks the venue for each payee (Textile or Uniswap), takes a firm quote bound to the payer (or to the guard), and works out exact amounts | [`apps/web/src/lib/miniapp/server/quote.ts`](apps/web/src/lib/miniapp/server/quote.ts), [`prepare.ts`](apps/web/src/lib/miniapp/server/prepare.ts) |
+| Re-prices every payment before it goes out and holds it if the payee would get more than 0.5% less | [`apps/web/src/lib/miniapp/client/payout.ts`](apps/web/src/lib/miniapp/client/payout.ts), [`apps/agent/src/agent-payouts.ts`](apps/agent/src/agent-payouts.ts) |
+| On a payday: wakes up, prices everyone, compares with the last payday, decides *ready* or *held*, and tells the payer why | [`packages/rules/src/payroll.ts`](packages/rules/src/payroll.ts), [`apps/agent/src/payroll.ts`](apps/agent/src/payroll.ts) |
+| With "pay for me": pays a ready payday itself on Textile FX, one person at a time, and sends the payer the receipts | [`apps/agent/src/agent-payouts.ts`](apps/agent/src/agent-payouts.ts), [`contracts/src/ArbolitoPayGuard.sol`](contracts/src/ArbolitoPayGuard.sol) |
+| Reads a sentence ("pay Ada ₦5,000 and Chinedu 10 dollars") into a payout to saved contacts | [`apps/web/src/lib/miniapp/server/chat.ts`](apps/web/src/lib/miniapp/server/chat.ts) |
+
+**Why the guard is the taker.** Textile's firm quotes are exclusive to their taker onchain (the maker's order names it as the only filler), and Textile checks that the taker holds the dollars when it quotes. A quote for the payer's wallet can only be filled by that wallet. So ArbolitoPayGuard is the taker. It holds the payer's dollars only for the minute a payment takes: `stage` moves them in, within the payer's caps; Textile quotes for the guard, which proves control with EIP-1271; `fill` approves the reactor for exactly that amount, checks every balance delta and the payer's minimum rate, and pays the payee. `unstage` returns staged dollars at any time, and the payer can always call it.
+
+**What a stolen operator key could do:** pay the payer's own saved payees, at no less than the payer's minimum rate, within the payer's caps, until the permission expires. It could not pay anyone else, change a limit, or touch another payer's dollars. Network fees for these transactions come from the agent's operator wallet, never from the payer or the payees.
+
+**Status:** built and fork-tested; the mainnet deployment comes next, and its address will be listed here.
+
+**How it was tested:** 20 unit tests, including hostile reactors, reentry, and over-cap and under-floor attempts ([`contracts/test/ArbolitoPayGuard.t.sol`](contracts/test/ArbolitoPayGuard.t.sol)). A fork test fills a maker order made exclusive to the guard with Textile's own exclusivity contract, through Textile's deployed reactor on a Celo mainnet fork, and pays the reactor's protocol fee ([`contracts/test/fork/ArbolitoPayGuard.fork.t.sol`](contracts/test/fork/ArbolitoPayGuard.fork.t.sol)). `pnpm payguard:fork-check` sets up a payer on an anvil fork and checks that the taker proof the agent signs passes the guard's EIP-1271.
 
 ### Against the track's requirements
 | Requirement | Where it stands |
@@ -80,19 +106,20 @@ From edition 1: the Mini App and Telegram bot, single sends, anchored receipts, 
 1. **The fill is real.** Open the [receipt](https://arbolito-livid.vercel.app/r/b49c8dd4-d4bc-4f52-aca5-a888ae1237a2): your browser recomputes its hash, checks the anchor, and checks what Textile's contract delivered.
 2. **The tag.** On that receipt's execution transaction, *Input Data* ends with `celo_0acfe36b6ea3,celo_e054d92430a5`. With Celo's library: `verifyTx` from `@celo/attribution-tags` returns both codes.
 3. **The counts.** [/metrics#edition-2](https://arbolito-livid.vercel.app/metrics#edition-2) links every conversion it counts to its transaction.
-4. **A batch, without a wallet.** [Open the demo](https://arbolito-livid.vercel.app/app?mock=1&lang=en) → Send → Pay several people. Type two amounts, review, and pay. Then *Repeat this payout on a schedule*.
+4. **A batch, without a wallet.** [Open the demo](https://arbolito-livid.vercel.app/app?mock=1&lang=en) → Send → Pay several people. Type two amounts, review, and pay. Then *Repeat this payout on a schedule* and turn on *Pay for me* to see the limits the payer sets. Or, in Chat, type *pay Ada ₦5,000 and Chinedu 10 dollars*.
 5. **A payday.** The demo with one [ready](https://arbolito-livid.vercel.app/app?mock=1&lang=en&state=home-payday) and one [held](https://arbolito-livid.vercel.app/app?mock=1&lang=en&state=home-payday-held). The decision is [`packages/rules/src/payroll.ts`](packages/rules/src/payroll.ts); the runner is [`apps/agent/src/payroll.ts`](apps/agent/src/payroll.ts).
 6. **A live exact quote** (free, moves nothing):
    ```bash
    curl -s -X POST https://arbolito-livid.vercel.app/api/miniapp/quote -H 'content-type: application/json' \
      -d '{"from":"USDT","to":"cNGN","amountOut":"5000","lang":"en"}'
    ```
-7. **The tests.** `pnpm test:unit` covers the batch (cancel, revert, crash mid-payment, price moves), exact amounts, the payroll runner and the edition-2 counts.
+7. **The tests.** `pnpm test` runs offline. It covers the batch (cancel, revert, crash mid-payment, price moves), exact amounts, the payroll runner, agent payouts (held, skipped, a fill that pays someone else, an unconfirmed fill), the guard contract and the edition-2 counts. `pnpm contracts:test:fork` runs the guard against Textile's reactor on a fork.
 
 ### Good to know
 - MiniPay asks for each confirmation: up to 3 for the first payee in a currency, then 2 each. A schedule itself takes one signature and no fee.
 - A payment whose outcome is unknown is never retried on its own; a payday leaves out anyone who was, or may have been, paid.
 - A schedule stores wallets and amounts, so the agent can price them. It stores no names, and the API never gives the list back.
+- "Pay for me" takes two confirmations up front (a bounded approval and the guard's setup), then none per payday. The agent also caps each payment itself (US$ 5 while this is new).
 
 ## Try it in 5 minutes
 1. **The app, without a wallet.** Open [`/app?mock=1`](https://arbolito-livid.vercel.app/app?mock=1) on a phone-sized window.
@@ -256,7 +283,7 @@ Arbolito Desk: price feed ─► Stitch (Textile filler) ◄─► Textile RFQ; 
   - Every transaction Arbolito sends is **simulated first**, **tagged**, and **capped** in code.
   - Nothing that may have moved money is retried blindly. Every paid call is quoted first, for free.
   - Every new money path is rehearsed on an **anvil fork of Celo mainnet** first. That covers the guard, the rules runner and the peso guardian, run against the deployed contract.
-- **Tests:** over 600 unit tests and the Foundry suite (`pnpm test`, offline), plus database tests and fork tests against real mainnet state.
+- **Tests:** about 690 TypeScript unit tests and 125 Solidity tests (`pnpm test`, offline), plus database tests and fork tests against real mainnet state.
 - **The full design:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It covers components, wallets and keys, every money flow as a sequence diagram, the ProofBundle, the safety model, the data model and testing.
 
 ## Repo map

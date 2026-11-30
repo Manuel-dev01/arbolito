@@ -63,7 +63,17 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
-### 2026-11-27: AskBots fixes and guard permission notices (local, not deployed)
+### 2026-11-30: the agent pays on its own (ArbolitoPayGuard), payouts from the chat, Textile preference (built, not deployed)
+- **ArbolitoPayGuard** (`contracts/src/ArbolitoPayGuard.sol`): the guard is the Textile FX taker, so the agent can fill a firm quote and pay a payee without the payer signing each payment. The payer sets the limits onchain first: per payment, per day, saved payees, a minimum rate per currency, and the operator with its expiry. `stage` → firm quote (taker = guard, EIP-1271 proof) → `fill` → payee; `unstage` returns anything left, and the payer can always call it.
+  - 20 unit tests (hostile reactor, reentry, caps, floor, recipients, EIP-1271). Fork test against Textile's LimitOrderReactor: a maker order made exclusive to the guard with Textile's own validation contract fills, the reactor's fee output is paid, the payee gets the exact amount and the rest is refunded. Found and fixed on the way: Textile's exclusivity data is `(address[] fillers, uint256 exclusiveUntil)` (04-reference corrected).
+  - `pnpm deploy:payguard` rehearsed on an anvil fork: 2,632,653 gas (≈ 0.56 CELO). `pnpm payguard:fork-check`: a payer's setup, a stage, the agent's taker proof accepted by the guard's EIP-1271 (85 bytes), a stranger's rejected, the payer's unstage.
+- **"Pay for me"** on a schedule (Mini App): the switch shows the limits it will set (the largest payment +2%, the payday +5%, today's price less the tolerance, 30 days), then MiniPay asks for 2 confirmations (approve, setup) and the schedule's signature, whose text says the agent pays. On a ready payday the bot pays each person through the guard (`apps/agent/src/agent-payouts.ts`) and sends the receipts. Server: `POST /agent/prepare`, `POST /agent/submit`, `GET /payguard`, `POST /payguard/plan`. Off until `AGENT_PAYOUTS=live` and `PAY_GUARD_ADDRESS` are set.
+- **Chat payouts:** `prepare_payout` turns "pay Ada ₦5,000 and Chinedu 10 dollars" into a payout card (prices, routes, total); *Review payments* opens the batch with the amounts filled in. Demo chat too.
+- **Textile preference:** a payment to a person takes Textile FX when it is within 0.10% of the best route.
+- Checked: `pnpm test` (125 Solidity, 690 TypeScript), typechecks, the web build, the demo in Chrome at phone width in en/es/pt (chat payout card and prefilled review; pay for me switch, limits, 3 confirmations, the schedule list). Not yet on mainnet: the guard isn't deployed, and no agent payout has run.
+- Next (founder): CELO for the deployer and the operator; the deploy; PAY_GUARD_ADDRESS and AGENT_PAYOUTS on Vercel and arbolito-bot; a first $1.20 agent payout from a team wallet, then the named payers.
+
+### 2026-11-27: AskBots fixes and guard permission notices (live since 30 Nov, `9501030`)
 - Default contract tests exclude RPC-dependent fork tests and use Forge's offline mode. Unit setup ignores `.env`, removes application environment values and blocks network access. The desk supervisor regression uses a simulated crash and fake timers instead of OS scheduling. Fork and database suites remain opt-in.
 - README lists every public agent discovery endpoint and transport, explains the expected unpaid x402 response, and gives the founder the Vercel Firewall checks for the crawler's 403. The firewall cause is still unconfirmed; no production settings changed.
 - README now explicitly identifies work built from 20 Nov 2026, links the edition-2 comparison and separates inherited edition-1 functionality.
