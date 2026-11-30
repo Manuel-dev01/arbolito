@@ -9,13 +9,13 @@ import { badRequest, notReady, quoteExpired, upstream } from "./errors";
 import { logError, logTextileError } from "./http";
 import { loadLiveQuote, type Prepared, type PreparedTextile, type StoredCall } from "./prepare";
 import { decodePayload } from "./serde";
-import type { MiniappStore, ReceiptRow } from "./store";
+import type { MiniappStore, QuoteRow, ReceiptRow } from "./store";
 
 const eq = (a: string | null | undefined, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 
 export const receiptUrl = (deps: MiniappDeps, id: string) => `${deps.baseUrl}/r/${id}`;
 
-interface CheckedTx {
+export interface CheckedTx {
   hash: Hex;
   tx: Transaction;
   receipt: TransactionReceipt;
@@ -60,7 +60,7 @@ function executedRoute(route: Route, account: Address, prepared: Prepared): Rout
 }
 
 /** Report the fill to Textile once. Never retried: on error, read the status and record both. */
-async function reportTextile(deps: MiniappDeps, p: PreparedTextile, swapHash: Hex): Promise<PreparedTextile["report"]> {
+export async function reportTextile(deps: MiniappDeps, p: PreparedTextile, swapHash: Hex): Promise<PreparedTextile["report"]> {
   try {
     return { status: "submitted", statusAfter: (await deps.textile.submit(p.rfqId, p.claimToken, swapHash)).status };
   } catch (err) {
@@ -117,6 +117,15 @@ export async function submitQuote(deps: MiniappDeps, req: z.infer<typeof SubmitR
   // The conversion tx; on a Textile send a forwarding transfer to the contact follows it.
   const swap = checked[prepared.swapIndex ?? checked.length - 1]!;
   const delivery = checked[checked.length - 1]!;
+  return registerReceipt(deps, store, row, prepared, account, swap, delivery);
+}
+
+/**
+ * Builds, stores and anchors the receipt of verified transactions: the user's own (POST /submit) or
+ * the agent's fill through ArbolitoPayGuard (POST /agent/submit). `swap` is the conversion, `delivery`
+ * the transfer that reached the receiver (the same tx when the swap paid it directly).
+ */
+export async function registerReceipt(deps: MiniappDeps, store: MiniappStore, row: QuoteRow, prepared: Prepared, account: Address, swap: CheckedTx, delivery: CheckedTx): Promise<z.infer<typeof SubmitResponse>> {
   const receiver = (prepared.recipient ?? account) as Address;
 
   // A concurrent or repeated submit for the same swap returns the receipt already registered.

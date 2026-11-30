@@ -168,6 +168,49 @@ export const SubmitRequest = z.object({ quoteId: z.string().uuid(), account: Add
 export const ReceiptStatus = z.enum(["registering", "verified", "mismatch", "failed"]);
 export const SubmitResponse = z.object({ receiptId: z.string().uuid(), status: ReceiptStatus, url: z.string() });
 
+// ── Agent payouts through ArbolitoPayGuard (the guard is the Textile taker) ──
+/** The operator's TakerControl proof for taker = the guard (EIP-1271: account ‖ r ‖ s ‖ v, 85 bytes). */
+export const GuardTakerProof = z.object({ nonce: Hex, issuedAt: z.number().int(), signature: z.string().regex(/^0x[0-9a-fA-F]{170}$/) });
+/** POST /agent/prepare: after the bot staged the payment, a firm quote bound to the guard and the fill call. */
+export const AgentPrepareRequest = z.object({ quoteId: z.string().uuid(), account: Address, takerProof: GuardTakerProof });
+export const AgentPrepareResponse = z.object({
+  quoteId: z.string().uuid(),
+  /** The fill, tagged: the operator sends it to the guard. */
+  call: z.object({ to: Address, data: Hex }),
+  buyAmount: Atomic,
+  takerPays: Atomic,
+  expiresAt: z.string(),
+});
+/** POST /agent/submit: the fill's hash; the server checks it onchain and registers the receipt. */
+export const AgentSubmitRequest = z.object({ quoteId: z.string().uuid(), account: Address, txHash: Hex });
+
+/** GET /payguard?account=: the payer's "pay for me" limits, read from the guard. */
+export const PayGuardStatus = z.object({
+  available: z.boolean(),
+  guard: Address.nullable(),
+  configured: z.boolean(),
+  paused: z.boolean(),
+  operatorActive: z.boolean(),
+  expiry: z.string().nullable(),
+  maxPerPayment: Atomic,
+  maxPerDay: Atomic,
+  spentToday: Atomic,
+  allowance: Atomic,
+  /** Local currency per 1 USD₮, the least each payment may get. */
+  floors: z.partialRecord(Sym, z.string()),
+});
+/** POST /payguard/plan: the two calls the payer's wallet sends (approve, setup). */
+export const PayGuardPlanRequest = z.object({
+  account: Address,
+  payees: z.array(Address).min(1).max(20),
+  maxPerPaymentUsd: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/),
+  maxPerDayUsd: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/),
+  /** The least local currency per USD₮ each currency may be paid at. */
+  floors: z.array(z.object({ to: Sym, rate: z.string().regex(/^\d{1,12}(\.\d{1,12})?$/) })).min(1).max(5),
+  days: z.number().int().min(1).max(90),
+});
+export const PayGuardPlanResponse = z.object({ calls: z.array(Call), guard: Address, operator: Address, expiry: z.string() });
+
 // ── GET /api/miniapp/receipt/:id ───────────────────────────────────────────
 export const ReceiptResponse = z.object({
   receiptId: z.string().uuid(),

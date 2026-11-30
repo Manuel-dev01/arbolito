@@ -62,6 +62,8 @@ export interface PreparedTextile extends SendFields {
   /** The firm quote minus the claim token, kept for the ProofBundle. */
   firm: Record<string, unknown>;
   report?: { status: "submitted" | "submit_failed"; statusAfter?: string; error?: string };
+  /** Set when the agent fills it through ArbolitoPayGuard: the guard is the taker, the operator sends the fill. */
+  agent?: { guard: Address; operator: Address };
 }
 
 export type Prepared = PreparedUniswap | PreparedTextile;

@@ -51,6 +51,8 @@ export interface MiniappDeps {
   /** PUBLIC_BASE_URL without a trailing slash ("" = relative links). */
   baseUrl: string;
   guard: { address: Address; operator: Address } | undefined;
+  /** ArbolitoPayGuard (v3) and the operator payers name in it. Unset = agent payouts off. */
+  payGuard: { address: Address; operator: Address } | undefined;
   /** Set only when ANCHOR_ENABLED=true and ANCHOR_PRIVATE_KEY is configured. Never set in tests. */
   anchor: ((bundle: ProofBundle) => Promise<AnchorOutcome>) | undefined;
   verify(bundle: ProofBundle): Promise<{ ok: boolean; errors: string[] }>;
@@ -130,6 +132,7 @@ export function buildDeps(): MiniappDeps {
     teamWallets: teamWallets(env.TEAM_WALLETS),
     baseUrl: (env.PUBLIC_BASE_URL ?? "").replace(/\/$/, ""),
     guard: env.GUARD_ADDRESS && env.ARBOLITO_OPERATOR_ADDRESS ? { address: env.GUARD_ADDRESS as Address, operator: env.ARBOLITO_OPERATOR_ADDRESS as Address } : undefined,
+    payGuard: env.PAY_GUARD_ADDRESS && env.ARBOLITO_OPERATOR_ADDRESS ? { address: env.PAY_GUARD_ADDRESS as Address, operator: env.ARBOLITO_OPERATOR_ADDRESS as Address } : undefined,
     anchor,
     async verify(bundle) {
       if (!CONTRACTS.arbolitoReceipts) return { ok: false, errors: ["ArbolitoReceipts is not configured"] };

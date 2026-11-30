@@ -438,6 +438,7 @@ export function makeRig(over: Partial<MiniappDeps> = {}): TestRig {
     teamWallets: teamWallets(),
     baseUrl: "https://arbolito.test",
     guard: undefined,
+    payGuard: undefined,
     anchor: undefined,
     verify: async () => ({ ok: true, errors: [] }),
     llm: () => llm,
