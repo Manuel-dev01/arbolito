@@ -87,7 +87,21 @@ export interface PlannedQuote {
 }
 
 /** Plans across Uniswap + Textile (preview) and picks the best route a MiniPay wallet can execute. */
-export async function planQuote(deps: MiniappDeps, from: Sym, to: Sym, amountIn: bigint, account?: Address): Promise<PlannedQuote> {
+/**
+ * A payment to someone else takes Textile FX when it is within this much of the best route (0.10%).
+ * Pesos often price within a few hundredths of a percent on both venues; a payee then gets Textile's
+ * firm, taker-bound fill instead of a pool price that can move between quote and swap.
+ */
+export const PAYMENT_TEXTILE_BPS = 10n;
+
+/** The best route, or a Textile route within PAYMENT_TEXTILE_BPS of it when this pays someone else. */
+export function preferTextile(route: Route, candidates: readonly Route[], ok: (r: Route) => boolean): Route {
+  if (routeKind(route) === "textile") return route;
+  const t = candidates.find((r) => r !== route && routeKind(r) === "textile" && ok(r));
+  return t && t.expectedOut * 10_000n >= route.expectedOut * (10_000n - PAYMENT_TEXTILE_BPS) ? t : route;
+}
+
+export async function planQuote(deps: MiniappDeps, from: Sym, to: Sym, amountIn: bigint, account?: Address, opts: { payment?: boolean } = {}): Promise<PlannedQuote> {
   if (from === to) throw badRequest("from and to must differ.");
   const blockNumber = await deps.chain.getBlockNumber();
   const [planned, refs] = await Promise.all([
@@ -105,7 +119,8 @@ export async function planQuote(deps: MiniappDeps, from: Sym, to: Sym, amountIn:
   const all = planned.best ? [planned.best, ...planned.alternatives] : [];
   const executable = all.filter((r) => isMiniPayExecutable(r, deps.textileEnabled));
   const tooSmall = (r: Route) => routeKind(r) === "textile" && (usdSideMicros(r) ?? TEXTILE_MIN_USD_MICROS) < TEXTILE_MIN_USD_MICROS;
-  const route = executable.find((r) => !tooSmall(r));
+  const best = executable.find((r) => !tooSmall(r));
+  const route = best && opts.payment ? preferTextile(best, executable, (r) => !tooSmall(r)) : best;
   const staged = deps.textileEnabled ? all.find((r) => r.legs.length === 2 && routeKind(r) === "mixed") : undefined;
   // A drained pool can still quote dust. Never silently substitute that for a much better
   // two-step market route: each leg needs a fresh quote and the user's separate approval.
@@ -232,7 +247,7 @@ export async function openQuote(deps: MiniappDeps, account: Address): Promise<{ 
 export async function createQuote(deps: MiniappDeps, req: z.infer<typeof QuoteRequest>, intent?: { recipient: string }): Promise<z.infer<typeof QuoteResponse>> {
   const account = req.account ? (req.account.toLowerCase() as Address) : undefined;
   const exact = req.amountOut !== undefined;
-  const q = exact ? await planExactOut(deps, req.from, req.to, parseAmount(req.to, req.amountOut!), account) : await planQuote(deps, req.from, req.to, parseAmount(req.from, req.amount ?? "0"), account);
+  const q = exact ? await planExactOut(deps, req.from, req.to, parseAmount(req.to, req.amountOut!), account) : await planQuote(deps, req.from, req.to, parseAmount(req.from, req.amount ?? "0"), account, { payment: !!(intent?.recipient ?? req.recipient) });
   const recipient = intent?.recipient ?? req.recipient;
   const row = await deps.store().insertQuote({
     account: account ?? null,
