@@ -574,7 +574,24 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
 
   const payout = usePayout(ready, { contacts, lang, go, showError, refreshBalances: () => void refreshBalances(), addReceipt, sheetAmount: (s) => (sheetAmount.current = s) });
 
-  const paydays = usePaydays(ready, { lang, payout, go, showError, toast, text: { allPaid: t.pdAllPaid, created: t.pdCreated, cancelled: t.pdCancelled, twice: t.pdTwice } });
+  const paydays = usePaydays(ready, {
+    lang,
+    payout,
+    go,
+    showError,
+    toast,
+    text: { allPaid: t.pdAllPaid, created: t.pdCreated, cancelled: t.pdCancelled, twice: t.pdTwice },
+    async setupPayGuard(limits) {
+      if (!ready) return false;
+      sheetAmount.current = `US$ ${limits.maxPerPaymentUsd} / US$ ${limits.maxPerDayUsd}`;
+      const res = await executeCalls({ api: ready.api, wallet: ready.wallet, onStage }, () => ready.api.payGuardPlan({ account: ready.account, ...limits, days: 30 }));
+      if (res.kind === "done") return true;
+      if (res.kind === "cancelled") toast(t.toastCancelled);
+      else if (res.kind === "failed") toast(res.reason === "unknown" ? t.unknownB : t.errGeneric);
+      else showError(res.code);
+      return false;
+    },
+  });
 
   // ── Autonomy ──
   const activateAuto = useCallback(async () => {

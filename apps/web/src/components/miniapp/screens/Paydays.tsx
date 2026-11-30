@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { describeEvery, morningHourUtc, nextPayday, peopleCount, type PayrollEvery } from "@arbolito/rules";
+import { describeEvery, morningHourUtc, nextPayday, peopleCount, ratesOf, type PayrollEvery } from "@arbolito/rules";
 import { fill } from "../../../i18n/miniapp";
 import { CUR_OF, fmtMoney, fmtSym, parseHuman, DECIMALS, type Lang } from "../../../lib/miniapp/client/format";
-import type { ScheduleItem } from "../../../lib/miniapp/client/payday";
+import { fillsOf, payGuardLimits, scheduleItems, type ScheduleItem } from "../../../lib/miniapp/client/payday";
 import { runFinished } from "../../../lib/miniapp/client/payout";
 import { Frame, useApp } from "../context";
-import { Badge, Spinner } from "../ui";
+import { Badge, Spinner, Switch } from "../ui";
 
 const LOC = { es: "es-AR", pt: "pt-BR", en: "en-US" } as const;
 
@@ -59,6 +59,7 @@ export function PaydayNew() {
   const [weekday, setWeekday] = useState(() => lastPaydayHour().getDay());
   const [day, setDay] = useState(() => Math.min(lastPaydayHour().getDate(), 28));
   const [tolerance, setTolerance] = useState(3);
+  const [autopay, setAutopay] = useState(false);
   const items = paydays.draft;
   if (!items?.length) return <Paydays />;
   const every: PayrollEvery = unit === "week" ? { unit, weekday } : { unit, day };
@@ -68,7 +69,7 @@ export function PaydayNew() {
   return (
     <Frame
       note={t.pdSignNote}
-      primary={paydays.busy ? { label: t.openingMP, kind: "busy" } : { label: t.pdSign, onClick: () => paydays.create(every, tolerance) }}
+      primary={paydays.busy ? { label: t.openingMP, kind: "busy" } : { label: t.pdSign, onClick: () => paydays.create(every, tolerance, autopay) }}
       secondary={{ label: t.cancel, onClick: () => go("home") }}
     >
       <div className="mp-pad" style={{ gap: 14, paddingTop: 4 }}>
@@ -127,6 +128,23 @@ export function PaydayNew() {
             </div>
           ))}
         </div>
+        {paydays.payGuard?.available ? (() => {
+          const limits = payGuardLimits({ items: scheduleItems(items), rates: ratesOf(fillsOf(items)), tolerancePct: tolerance });
+          const usd = (v: string) => fmtMoney(parseHuman(v, 6), 6, "USD", lang);
+          const rates = limits.floors.map((f) => `${fmtSym(parseHuman(f.rate, DECIMALS[f.to]), f.to, lang, { dp: 0 })} / US$ 1`).join(", ");
+          return (
+            <div className="mp-card pad" style={{ gap: 10 }}>
+              <button type="button" className="mp-between" role="switch" aria-checked={autopay} onClick={() => setAutopay(!autopay)} style={{ gap: 12, textAlign: "left", background: "none", border: 0, padding: 0, color: "inherit", font: "inherit" }}>
+                <span className="mp-col" style={{ gap: 4 }}>
+                  <span style={{ fontSize: 16, fontWeight: 700 }}>{t.pdAutoT}</span>
+                  <span className="mp-small">{t.pdAutoB}</span>
+                </span>
+                <Switch on={autopay} />
+              </button>
+              {autopay ? <span className="mp-small" role="status">{fill(t.pdAutoLimits, { op: usd(limits.maxPerPaymentUsd), day: usd(limits.maxPerDayUsd), n: peopleCount(items.length, lang), rates })}</span> : null}
+            </div>
+          );
+        })() : null}
         {telegram && !telegram.linked ? <div className="mp-soft mp-small">{t.pdNoTg}</div> : null}
       </div>
     </Frame>

@@ -32,6 +32,8 @@ export interface Schedule {
   paid?: { at: string; to: string[] };
   /** The last payday finished or skipped here. */
   doneAt?: string;
+  /** “Pay for me”: the agent pays a ready payday through ArbolitoPayGuard. */
+  autopay?: boolean;
 }
 
 /** A payday stays on the home screen this long. */
@@ -95,5 +97,30 @@ export const scheduleItems = (items: readonly PayoutItem[]): ScheduleItem[] =>
 /** What gets signed and stored on the server: wallets, amounts and prices, no names. */
 export function payrollParams(s: Omit<Schedule, "ruleId">): PayrollParams {
   const payees = s.items.map((i): PayrollPayee => ({ address: i.address.toLowerCase(), to: i.to, ...(i.exact !== undefined ? { exact: i.exact } : { usd: i.amount! }) }));
-  return { payees, every: s.every, hourUtc: s.hourUtc, tolerancePct: s.tolerancePct, rates: s.rates };
+  return { payees, every: s.every, hourUtc: s.hourUtc, tolerancePct: s.tolerancePct, rates: s.rates, ...(s.autopay ? { autopay: true } : {}) };
+}
+
+const dollars = (micros: bigint) => `${micros / 1_000_000n}${micros % 1_000_000n ? `.${((micros % 1_000_000n) / 10_000n).toString().padStart(2, "0")}` : ""}`;
+const roundUp = (micros: bigint) => ((micros + 999_999n) / 1_000_000n) * 1_000_000n;
+
+/**
+ * The limits “pay for me” proposes for a schedule: the largest payment + 2% and the whole payday + 5%
+ * (whole dollars, rounded up), and a minimum rate per currency of the signed price less the tolerance.
+ * The guard enforces them onchain; the payer sees them before signing.
+ */
+export function payGuardLimits(s: Pick<Schedule, "items" | "rates" | "tolerancePct">): { maxPerPaymentUsd: string; maxPerDayUsd: string; floors: { to: PayrollSym; rate: string }[] } {
+  const cost = (i: ScheduleItem): bigint => {
+    if (i.exact === undefined) return parseHuman(i.amount ?? "0", 6);
+    const rate = Number(s.rates[i.to] ?? "0");
+    return rate > 0 ? BigInt(Math.ceil((Number(i.exact) / rate) * 1_000_000)) : 0n;
+  };
+  const costs = s.items.map(cost);
+  const max = costs.reduce((a, b) => (b > a ? b : a), 0n);
+  const sum = costs.reduce((a, b) => a + b, 0n);
+  const perPayment = roundUp((max * 102n) / 100n);
+  const perDay = roundUp((sum * 105n) / 100n);
+  const floors = (Object.entries(s.rates) as [PayrollSym, string][])
+    .filter(([sym]) => s.items.some((i) => i.to === sym))
+    .map(([to, rate]) => ({ to, rate: (Number(rate) * (1 - s.tolerancePct / 100)).toFixed(6) }));
+  return { maxPerPaymentUsd: dollars(perPayment), maxPerDayUsd: dollars(perDay > perPayment ? perDay : perPayment), floors };
 }

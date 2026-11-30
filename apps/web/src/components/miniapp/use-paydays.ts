@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAddress, type Address } from "viem";
 import { PayrollParams, cancelText, morningHourUtc, payrollText, ratesOf, type PayrollEvery } from "@arbolito/rules";
-import type { ApiClient, Rule, RulesList } from "../../lib/miniapp/client/api";
+import type { ApiClient, PayGuardState, Rule, RulesList } from "../../lib/miniapp/client/api";
 import type { ClientErrorCode } from "../../lib/miniapp/client/errors";
 import type { Lang } from "../../lib/miniapp/client/format";
-import { duePaydays, fillsOf, leftToPay, payrollParams, scheduleItems, type Due, type Schedule } from "../../lib/miniapp/client/payday";
+import { duePaydays, fillsOf, leftToPay, payGuardLimits, payrollParams, scheduleItems, type Due, type Schedule } from "../../lib/miniapp/client/payday";
 import { runFinished, type PayoutItem } from "../../lib/miniapp/client/payout";
 import { newId, type Store } from "../../lib/miniapp/client/store";
 import { isUserRejection, type Wallet } from "../../lib/miniapp/client/wallet";
@@ -26,7 +26,9 @@ export interface PaydaysCtx {
   load(): void;
   /** "Repeat this payout". */
   repeat(items: PayoutItem[]): void;
-  create(every: PayrollEvery, tolerancePct: number): void;
+  create(every: PayrollEvery, tolerancePct: number, autopay?: boolean): void;
+  /** ArbolitoPayGuard for this wallet: null until read, available false when agent payouts are off. */
+  payGuard: PayGuardState | null;
   cancel(ruleId: string): void;
   /** Prices what is left of a payday, for review. */
   open(due: Due): void;
@@ -42,12 +44,22 @@ interface Ready {
 
 export function usePaydays(
   ready: Ready | null,
-  o: { lang: Lang; payout: PayoutCtx; go(s: Screen, o?: { replace?: boolean }): void; showError(c: ClientErrorCode): void; toast(m: string): void; text: { allPaid: string; created: string; cancelled: string; twice: string } },
+  o: {
+    lang: Lang;
+    payout: PayoutCtx;
+    go(s: Screen, o?: { replace?: boolean }): void;
+    showError(c: ClientErrorCode): void;
+    toast(m: string): void;
+    text: { allPaid: string; created: string; cancelled: string; twice: string };
+    /** Sends the approve and setup that turn on “pay for me”, through MiniPay. */
+    setupPayGuard(req: { payees: string[]; maxPerPaymentUsd: string; maxPerDayUsd: string; floors: { to: PayoutItem["to"]; rate: string }[] }): Promise<boolean>;
+  },
 ): PaydaysCtx {
   const [list, setList] = useState<RulesList | null>(null);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [draft, setDraft] = useState<PayoutItem[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [payGuard, setPayGuard] = useState<PayGuardState | null>(null);
   const latest = useRef(o);
   latest.current = o;
 
@@ -61,6 +73,7 @@ export function usePaydays(
   const load = useCallback(() => {
     if (!ready) return;
     ready.api.listRules(ready.account).then(setList, () => {});
+    ready.api.payGuardStatus(ready.account).then(setPayGuard, () => setPayGuard(null));
   }, [ready]);
 
   const refresh = useCallback(() => {
@@ -72,15 +85,17 @@ export function usePaydays(
   };
 
   const create = useCallback(
-    async (every: PayrollEvery, tolerancePct: number) => {
+    async (every: PayrollEvery, tolerancePct: number, autopay = false) => {
       if (!ready || !draft?.length || busy) return;
-      const s = { items: scheduleItems(draft), every, hourUtc: morningHourUtc(new Date().getTimezoneOffset()), tolerancePct, rates: ratesOf(fillsOf(draft)) };
+      const s = { items: scheduleItems(draft), every, hourUtc: morningHourUtc(new Date().getTimezoneOffset()), tolerancePct, rates: ratesOf(fillsOf(draft)), ...(autopay ? { autopay: true } : {}) };
       const params = payrollParams(s);
       if (new Set(params.payees.map((p) => p.address)).size !== params.payees.length) return latest.current.toast(latest.current.text.twice);
       if (!PayrollParams.safeParse(params).success) return latest.current.showError("bad_request");
       setBusy(true);
       try {
         const { lang } = latest.current;
+        // “Pay for me”: the limits go onchain first (two MiniPay confirmations); no schedule without them.
+        if (autopay && !(await latest.current.setupPayGuard({ payees: params.payees.map((p) => p.address), ...payGuardLimits(s) }))) return;
         const id = newId();
         const signature = await ready.wallet.signer.personalSign(payrollText(params, id, getAddress(ready.account), lang));
         await ready.api.createPayroll({ id, account: ready.account, lang, params, signature });
@@ -161,13 +176,15 @@ export function usePaydays(
     due: list ? duePaydays(schedules, list, Date.now()) : [],
     draft,
     busy,
+    payGuard,
     refresh,
     load,
     repeat: (items) => {
       setDraft(items);
+      load();
       latest.current.go("payday-new");
     },
-    create: (e, t) => void create(e, t),
+    create: (e, t, a) => void create(e, t, a),
     cancel: (id) => void cancel(id),
     open: (d) => void open(d),
     skip,

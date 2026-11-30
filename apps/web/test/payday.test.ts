@@ -150,3 +150,19 @@ describe("payroll schedules on the server", () => {
     expect(body).not.toContain("75000");
   });
 });
+
+describe("“pay for me” limits", () => {
+  it("covers the largest payment and the whole payday, with a floor below the signed price", async () => {
+    const { payGuardLimits } = await import("../src/lib/miniapp/client/payday");
+    const l = payGuardLimits({
+      items: [
+        { contactId: "a", name: "Ada", address: "0x1111111111111111111111111111111111111111", to: "cNGN", exact: "15000" },
+        { contactId: "b", name: "Juan", address: "0x2222222222222222222222222222222222222222", to: "wARS", amount: "4.5" },
+      ],
+      rates: { cNGN: "1500.000000", wARS: "1600.000000" },
+      tolerancePct: 3,
+    });
+    // ₦15,000 at 1,500 = US$ 10 → +2% → US$ 11 a payment; US$ 14.50 → +5% → US$ 16 a day.
+    expect(l).toEqual({ maxPerPaymentUsd: "11", maxPerDayUsd: "16", floors: [{ to: "cNGN", rate: "1455.000000" }, { to: "wARS", rate: "1552.000000" }] });
+  });
+});

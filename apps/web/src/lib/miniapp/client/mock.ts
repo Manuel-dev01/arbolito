@@ -267,6 +267,7 @@ export function createMockServer(scenario: MockScenario) {
     : [];
   const due = seededPayday ? [{ ruleId: seededPayday.ruleId, kind: "payroll" as const, status: scenario.payday!, at: new Date().toISOString(), txHashes: [], error: scenario.payday === "held" ? `${CUR_OF[seededPayday.items[0]!.to]} -4.10%` : null }] : [];
   let autoOn = !!scenario.autoOn;
+  let payGuardOn = false;
   let paused = !!scenario.paused;
   const L = CALL_LABEL[scenario.lang ?? "es"];
 
@@ -421,6 +422,19 @@ export function createMockServer(scenario: MockScenario) {
           { to: "0x0000000000000000000000000000000000000004", data: "0x8a8c523c", value: "0", label: L.activate },
         ],
       });
+    }
+    if (path === "/payguard/plan") {
+      await sleep(400);
+      payGuardOn = true;
+      return json(200, {
+        calls: [
+          { to: "0x0000000000000000000000000000000000000003", data: "0x095ea7b3", value: "0", label: "approve USDT to ArbolitoPayGuard" },
+          { to: "0x0000000000000000000000000000000000000005", data: "0x6c2b2a1f", value: "0", label: "ArbolitoPayGuard setup" },
+        ],
+      });
+    }
+    if (path.startsWith("/payguard")) {
+      return json(200, { available: true, guard: "0x0000000000000000000000000000000000000005", configured: payGuardOn, paused: false, operatorActive: payGuardOn, expiry: payGuardOn ? new Date(Date.now() + 30 * DAY).toISOString() : null, maxPerPayment: "0", maxPerDay: "0", spentToday: "0", allowance: "0", floors: {} });
     }
     if (path === "/autonomy/revoke-plan") {
       autoOn = false;
