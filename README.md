@@ -90,7 +90,7 @@ From edition 1: the Mini App and Telegram bot, single sends, anchored receipts, 
 
 **What a stolen operator key could do:** pay the payer's own saved payees, at no less than the payer's minimum rate, within the payer's caps, until the permission expires. It could not pay anyone else, change a limit, or touch another payer's dollars. Network fees for these transactions come from the agent's operator wallet, never from the payer or the payees.
 
-**Status:** built and fork-tested; the mainnet deployment comes next, and its address will be listed here.
+**Status:** live on Celo mainnet since 30 Nov 2026 at [`0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4`](https://celoscan.io/address/0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4) ([deploy tx](https://celoscan.io/tx/0xa6b0439e8705fb70ed08de3518f785801ba9327493eca0c620f3f59d83daabee)). No agent payout has run yet. The first one is also the first time Textile FX quotes a contract as the taker.
 
 **How it was tested:** 20 unit tests, including hostile reactors, reentry, and over-cap and under-floor attempts ([`contracts/test/ArbolitoPayGuard.t.sol`](contracts/test/ArbolitoPayGuard.t.sol)). A fork test fills a maker order made exclusive to the guard with Textile's own exclusivity contract, through Textile's deployed reactor on a Celo mainnet fork, and pays the reactor's protocol fee ([`contracts/test/fork/ArbolitoPayGuard.fork.t.sol`](contracts/test/fork/ArbolitoPayGuard.fork.t.sol)). `pnpm payguard:fork-check` sets up a payer on an anvil fork and checks that the taker proof the agent signs passes the guard's EIP-1271.
 
