@@ -25,6 +25,8 @@ const ENTRIES = {
   "desk-stitch": "scripts/desk-stitch.ts",
   "anchor-wallet": "scripts/anchor-wallet.ts",
   "deploy-guard": "scripts/deploy-guard.ts",
+  "deploy-payguard": "scripts/deploy-payguard.ts",
+  "payguard-fork-check": "scripts/payguard-fork-check.ts",
   "desk-rebalance": "scripts/desk-rebalance.ts",
   "fund-gas": "scripts/fund-gas.ts",
   "funded-wallets": "scripts/funded-wallets.ts",

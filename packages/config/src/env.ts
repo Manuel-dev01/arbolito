@@ -115,6 +115,10 @@ export const envSchema = z.object({
   ARBOLITO_OPERATOR_ADDRESS: opt(address),
   /** Key of ARBOLITO_OPERATOR_ADDRESS: gas only; it can only act through the guard, within each user's caps. */
   ARBOLITO_OPERATOR_PRIVATE_KEY: opt(privateKey),
+  /** ArbolitoPayGuard (v3): the guard is the Textile taker for payouts the agent makes. Unset = agent payouts off. */
+  PAY_GUARD_ADDRESS: opt(address),
+  /** Pay ready paydays whose payer turned on "pay for me" (off | live). Needs PAY_GUARD_ADDRESS and the operator key. */
+  AGENT_PAYOUTS: z.enum(["off", "live"]).default("off"),
   /** Run users' standing rules from the bot process (packages/rules): off or live. */
   RULES_RUNNER: z.enum(["off", "live"]).default("off"),
 });

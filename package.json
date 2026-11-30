@@ -14,6 +14,8 @@
     "smoke:convert": "node scripts/run.mjs smoke-convert",
     "deploy:receipts": "pnpm contracts:build && node scripts/run.mjs deploy-receipts",
     "deploy:guard": "pnpm contracts:build && node scripts/run.mjs deploy-guard",
+    "deploy:payguard": "pnpm contracts:build && node scripts/run.mjs deploy-payguard",
+    "payguard:fork-check": "node scripts/run.mjs payguard-fork-check",
     "register:8004": "node scripts/run.mjs register-8004",
     "set:8004-uri": "node scripts/run.mjs set-8004-uri",
     "reanchor:receipt": "node scripts/run.mjs reanchor-receipt",

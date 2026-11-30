@@ -8,4 +8,5 @@ export * from "./sender";
 export * from "./smartAccount";
 export * from "./guard";
 export * from "./guardV2";
+export * from "./payGuard";
 export * from "./reputation";
