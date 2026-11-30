@@ -171,6 +171,7 @@ export function Paydays() {
                 <span style={{ fontSize: 17, fontWeight: 700 }}>{s ? `${describeEvery(s.every, lang)} · ${peopleCount(s.items.length, lang)}` : r.description}</span>
                 <span className="mp-meta">{r.status === "stopped" ? fill(t.ruleStopped, { r: r.stoppedReason ?? "" }) : r.nextRunAt ? fill(t.pdNext, { d: whenNext(new Date(r.nextRunAt), lang) }) : ""}</span>
                 {s ? <span className="mp-meta">{fill(t.pdHoldAt, { p: `${s.tolerancePct}%` })}</span> : <span className="mp-meta">{t.pdOtherPhone}</span>}
+                {s?.autopay ? <span className="mp-meta mp-save" style={{ fontWeight: 700 }}>{t.pdAutoOn}</span> : null}
               </div>
               {(s?.items ?? []).map((i) => (
                 <div key={i.address} className="mp-list-row">
