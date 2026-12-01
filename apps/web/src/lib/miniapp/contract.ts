@@ -21,6 +21,14 @@ import { PayrollParams } from "@arbolito/rules";
 
 /** Display/prepare buffer for MiniPay's dollar-denominated gas, including approval and swap. */
 export const DOLLAR_FEE_RESERVE = 50_000n;
+/** Least CELO a wallet outside MiniPay needs for network fees (0.1 CELO: a few approvals and fills). */
+export const CELO_FEE_RESERVE = 100_000_000_000_000_000n;
+/**
+ * How the wallet pays network fees. MiniPay picks a dollar (fee abstraction) and is the default;
+ * other wallets (MetaMask, Rabby…) pay in CELO.
+ */
+export const Gas = z.enum(["dollar", "celo"]);
+export type Gas = z.infer<typeof Gas>;
 
 export const SYMBOLS = ["wARS", "wBRL", "wCOP", "wMXN", "cNGN", "USDT", "USAT", "USDC"] as const;
 export const Sym = z.enum(SYMBOLS);
@@ -66,6 +74,8 @@ export const BalancesResponse = z.object({
   account: Address,
   /** Largest supported dollar fee balance in micro-USD, including USDm (18 decimals). */
   networkFeeMicros: Atomic.optional(),
+  /** The account's CELO (wei): what a wallet outside MiniPay pays network fees with. */
+  celoWei: Atomic.optional(),
   balances: z.array(z.object({ sym: Sym, amount: Atomic, decimals: z.number().int() })),
   /** Approximate USD value of each balance (micro-USD), for totals in the display currency. */
   usdMicros: z.record(Sym, Atomic),
@@ -124,7 +134,7 @@ export const OpenQuoteResponse = z.object({ quote: QuoteResponse.nullable() });
 // ── POST /api/miniapp/prepare ──────────────────────────────────────────────
 /** Turn a live quote into calls for the user's wallet. Textile routes take a firm quote here. */
 export const TakerProof = z.object({ nonce: Hex, issuedAt: z.number().int(), signature: Hex, scheme: z.enum(["eip712", "eip191"]) });
-export const PrepareRequest = z.object({ quoteId: z.string().uuid(), account: Address, takerProof: TakerProof.optional() });
+export const PrepareRequest = z.object({ quoteId: z.string().uuid(), account: Address, takerProof: TakerProof.optional(), gas: Gas.optional() });
 export const PrepareResponse = z.object({
   quoteId: z.string().uuid(),
   /** Send in order; wait for each receipt before the next (approval first if needed). */
@@ -158,7 +168,7 @@ export const SendPrepareRequest = z.object({ account: Address, recipient: Addres
   /** On an exact payment: what must arrive, as quoted. */
   amountOut: HumanAmount.optional(), quoteId: z.string().uuid().optional(), takerProof: TakerProof.optional(),
   /** In a batch payout: what's left to pay in this currency (atomic `from`), so one approval covers it. Capped by the balance. */
-  approveUpTo: Atomic.optional() });
+  approveUpTo: Atomic.optional(), gas: Gas.optional() });
 /** amountIn: what an exact payment costs, from its firm quote. */
 export const SendPrepareResponse = z.object({ calls: z.array(Call), expectedOut: Atomic, minOut: Atomic, amountIn: Atomic.optional(), quoteId: z.string().uuid().optional() });
 
@@ -282,6 +292,9 @@ export const ChatRequest = z.object({
   audioMime: z.string().optional(),
   /** The phone's saved contacts (a null address means a wallet must be attached in Send), so the chat can resolve sends and name them in rules. */
   contacts: z.array(z.object({ name: z.string().max(40), address: Address.nullable(), receive: Sym.optional() })).max(200).optional(),
+  gas: Gas.optional(),
+  /** The wallet's name when it isn't MiniPay ("MetaMask"), so replies name the right wallet. */
+  wallet: z.string().max(40).optional(),
 });
 
 // ── Standing rules ("Dejá que Arbolito actúe por vos": packages/rules) ─────

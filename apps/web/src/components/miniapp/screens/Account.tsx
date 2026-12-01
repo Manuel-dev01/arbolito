@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { fill } from "../../../i18n/miniapp";
 import { balanceOf } from "../../../lib/miniapp/client/derive";
-import { CUR_OF, fmtSym, maskPhone } from "../../../lib/miniapp/client/format";
+import { CUR_OF, fmtSym, maskPhone, shortHex } from "../../../lib/miniapp/client/format";
 import { Frame, useApp } from "../context";
 import { Badge, Logo, Spinner, Switch } from "../ui";
 import { fmtDate, useLocalEq, PermissionNotice } from "./Autonomy";
@@ -188,7 +188,7 @@ export function Revoke() {
 }
 
 export function Settings() {
-  const { t, persona, contacts, auto, telegram, displayCur, theme, setSheet, go, mock, toast } = useApp();
+  const { t, persona, contacts, auto, telegram, displayCur, theme, setSheet, go, mock, toast, wallet, account, disconnect } = useApp();
   const active = auto?.operatorActive && !permissionDue(auto.operatorExpiry, Date.now(), 0);
   const tag = auto === null ? "…" : auto.configured ? (auto.paused ? t.secTagPaused : active ? t.secTagOn : t.secTagOff) : t.secTagOff;
   const tgLabel = mock ? "@lucia.dg" : telegram === null ? "…" : telegram.linked ? (telegram.telegramName ?? t.tgLinked) : t.setTgHow;
@@ -209,8 +209,17 @@ export function Settings() {
               </span>
             ) : null}
             <span className="mp-meta">{t.setAccount}</span>
+            {wallet.kind === "injected" ? <span className="mp-mono" style={{ fontSize: 14, color: "var(--muted)" }}>{shortHex(account)}</span> : null}
           </span>
         </div>
+        {wallet.kind === "injected" ? (
+          <div className="mp-card pad" style={{ gap: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <span className="mp-small">{fill(t.gwConnected, { x: t.walletName })}</span>
+            <button type="button" className="mp-link inline" onClick={disconnect}>
+              {t.gwDisconnect}
+            </button>
+          </div>
+        ) : null}
         <div className="mp-card">
           <button type="button" className="mp-list-row" style={row} onClick={() => setSheet("lang")}>
             <span>{t.setLang}</span>
@@ -271,7 +280,7 @@ const offrampUrl = (sym: "wARS" | "wBRL", account: string) =>
 const MINIPAY_POCKETS = "https://link.minipay.xyz/balance";
 
 export function Withdraw() {
-  const { t, lang, account, bal, openLink, toast, mock } = useApp();
+  const { t, lang, account, bal, openLink, toast, mock, wallet } = useApp();
   const open = (url: string, msg: string) => {
     toast(msg);
     if (!mock) openLink(url);
@@ -284,7 +293,7 @@ export function Withdraw() {
           {t.wdRipioB}
         </p>
         {(["wARS", "wBRL"] as const).map((sym) => (
-          <button key={sym} type="button" className="mp-option" style={{ border: "2px solid var(--save-text)", borderRadius: 18 }} onClick={() => open(offrampUrl(sym, account), t.toastMP.replace("MiniPay", "Ripio"))}>
+          <button key={sym} type="button" className="mp-option" style={{ border: "2px solid var(--save-text)", borderRadius: 18 }} onClick={() => open(offrampUrl(sym, account), t.toastRipio)}>
             <span className="mp-between" style={{ width: "100%" }}>
               <span style={{ fontSize: 17, fontWeight: 700 }}>{t.curName[CUR_OF[sym]]} → Ripio</span>
               <Badge cur={CUR_OF[sym]} size={32} />
@@ -297,15 +306,22 @@ export function Withdraw() {
             </span>
           </button>
         ))}
-        <button type="button" className="mp-option" onClick={() => open(MINIPAY_POCKETS, t.toastMP)}>
-          <span className="mp-between" style={{ width: "100%" }}>
-            <span style={{ fontSize: 17, fontWeight: 700 }}>{t.wdUsdT}</span>
-            <span className="mp-mono" style={{ fontSize: 13, color: "var(--muted)" }}>
-              {t.opensMP} ↗
+        {wallet.kind === "minipay" ? (
+          <button type="button" className="mp-option" onClick={() => open(MINIPAY_POCKETS, t.toastMP)}>
+            <span className="mp-between" style={{ width: "100%" }}>
+              <span style={{ fontSize: 17, fontWeight: 700 }}>{t.wdUsdT}</span>
+              <span className="mp-mono" style={{ fontSize: 13, color: "var(--muted)" }}>
+                {t.opensMP} ↗
+              </span>
             </span>
-          </span>
-          <span className="mp-small">{t.wdUsdB}</span>
-        </button>
+            <span className="mp-small">{t.wdUsdB}</span>
+          </button>
+        ) : (
+          <div className="mp-option" style={{ cursor: "default" }}>
+            <span style={{ fontSize: 17, fontWeight: 700 }}>{t.wdUsdT}</span>
+            <span className="mp-small">{t.wdUsdB}</span>
+          </div>
+        )}
       </div>
     </div>
   );

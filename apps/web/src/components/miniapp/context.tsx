@@ -119,6 +119,10 @@ export interface AppCtx {
   setSheet(s: "lang" | "cur" | "theme" | "details" | null): void;
   /** Opens a link in the same view (MiniPay rule: no new tabs). */
   openLink(url: string): void;
+  /** MiniPay: its Add Cash. Another wallet: copies this account's address (dollars arrive on Celo). */
+  addDollars(): void;
+  /** A wallet outside MiniPay: forget it here and go back to the connect screen. */
+  disconnect(): void;
 
   bal: BalState;
   rates: Rates | null;

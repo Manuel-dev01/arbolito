@@ -112,7 +112,7 @@ export function Home() {
           <div className="mp-col" style={{ gap: 2 }}>
             <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.01em" }}>{persona ? fill(t.hello, { n: persona.name }) : greeting(t)}</div>
             <span className="mp-mono" style={{ fontSize: 13, color: "var(--muted)" }}>
-              MiniPay · {shortHex(account)}
+              {t.walletName} · {shortHex(account)}
             </span>
           </div>
           <button type="button" className="mp-avatar" onClick={() => go("settings")} aria-label={t.tabSettings}>

@@ -1,7 +1,8 @@
 /**
- * MiniPay wallet layer. The user's own MiniPay wallet signs and sends every transaction; MiniPay's
- * native confirmation sheet is the only approval. Nothing here sends unless a real MiniPay provider
- * is injected (or a test/mock passes its own fake), and nothing retries a send on its own.
+ * Wallet layer. The user's own wallet signs and sends every transaction: MiniPay (connects on its
+ * own, fees in dollars) or another wallet in the browser, connected with a button (fees in CELO).
+ * The wallet's confirmation is the only approval. Nothing here sends unless a real provider is
+ * injected (or a test/mock passes its own fake), and nothing retries a send on its own.
  */
 import { createPublicClient, createWalletClient, custom, http, toHex, type Address, type Hex } from "viem";
 import { celo } from "viem/chains";
@@ -307,8 +308,14 @@ export interface Wallet {
   waiter: ReceiptWaiter;
   signer: ProofSigner;
   requestContact(): Promise<{ name: string; address: Address } | null>;
-  /** True when this is a real MiniPay wallet (vs. the demo/mock wallet). */
+  /** True when this is a real wallet (vs. the demo/mock wallet). */
   real: boolean;
+  /** MiniPay, or another wallet in the browser (MetaMask, Rabby…), connected with a button. */
+  kind: "minipay" | "injected";
+  /** What the screens call it: "MiniPay", "MetaMask"… Empty when the wallet gave no name. */
+  name: string;
+  /** MiniPay pays network fees in a dollar; other wallets pay in CELO. */
+  gas: "dollar" | "celo";
 }
 
 export function createMiniPayWallet(provider: Eip1193Provider, account: Address, feeCurrency?: () => Address | undefined): Wallet {
@@ -319,5 +326,188 @@ export function createMiniPayWallet(provider: Eip1193Provider, account: Address,
     signer: createProviderSigner(provider, account),
     requestContact: () => requestContact(provider),
     real: true,
+    kind: "minipay",
+    name: "MiniPay",
+    gas: "dollar",
   };
+}
+
+/** A transaction in the wallet's own activity view: MiniPay's receipt, or Celoscan for any other wallet. */
+export function txLink(kind: Wallet["kind"], hash: string, celebrate = false): string {
+  return kind === "minipay" ? `https://link.minipay.xyz/receipt?tx=${hash}${celebrate ? "&celebrate" : ""}` : `https://celoscan.io/tx/${hash}`;
+}
+
+// ── Wallets outside MiniPay ────────────────────────────────────────────────
+// Any EIP-1193 wallet in the browser (MetaMask, Rabby, Coinbase Wallet, a wallet app's own browser).
+// Connecting takes a button press; every transaction and signature is still confirmed in the wallet,
+// and nothing here sends on its own. Network fees are paid in CELO (no fee currency is passed).
+
+export interface InjectedWallet {
+  /** EIP-6963 rdns ("io.metamask"), or "injected" for a wallet only found at window.ethereum. */
+  id: string;
+  name: string;
+  /** EIP-6963 icon: data: URIs only (never fetched from elsewhere). */
+  icon?: string;
+  provider: Eip1193Provider;
+}
+
+type Announce = { info?: { rdns?: unknown; name?: unknown; icon?: unknown; uuid?: unknown }; provider?: Eip1193Provider };
+
+const safeIcon = (icon: unknown) => (typeof icon === "string" && /^data:image\/(svg\+xml|png|webp|jpeg|gif)[;,]/i.test(icon) && icon.length < 200_000 ? icon : undefined);
+
+/** A name for a wallet that only sets window.ethereum. Empty when it says nothing about itself. */
+export function legacyWalletName(p: Record<string, unknown>): string {
+  if (p.isRabby) return "Rabby";
+  if (p.isCoinbaseWallet) return "Coinbase Wallet";
+  if (p.isTrust || p.isTrustWallet) return "Trust Wallet";
+  if (p.isOkxWallet) return "OKX Wallet";
+  if (p.isMetaMask) return "MetaMask";
+  return "";
+}
+
+/**
+ * The wallets in this browser: EIP-6963 announcements for `timeoutMs`, then window.ethereum if no
+ * announcement carried it. MiniPay is never listed here (it connects on its own).
+ */
+export function discoverWallets(timeoutMs = 400, w: (Window & { ethereum?: Eip1193Provider }) | undefined = typeof window === "undefined" ? undefined : (window as Window & { ethereum?: Eip1193Provider })): Promise<InjectedWallet[]> {
+  if (!w) return Promise.resolve([]);
+  const found = new Map<string, InjectedWallet>();
+  const onAnnounce = (e: Event) => {
+    const d = (e as CustomEvent<Announce>).detail;
+    const p = d?.provider;
+    if (!p || typeof p.request !== "function" || p.isMiniPay || typeof d.info?.name !== "string" || !d.info.name.trim()) return;
+    const id = [d.info.rdns, d.info.uuid].find((x): x is string => typeof x === "string" && x.length > 0) ?? d.info.name;
+    if (!found.has(id)) found.set(id, { id, name: d.info.name.trim().slice(0, 40), icon: safeIcon(d.info.icon), provider: p });
+  };
+  w.addEventListener("eip6963:announceProvider", onAnnounce);
+  w.dispatchEvent(new Event("eip6963:requestProvider"));
+  return new Promise((resolve) =>
+    setTimeout(() => {
+      w.removeEventListener("eip6963:announceProvider", onAnnounce);
+      const eth = w.ethereum;
+      if (eth && typeof eth.request === "function" && !eth.isMiniPay && ![...found.values()].some((x) => x.provider === eth)) {
+        found.set("injected", { id: "injected", name: legacyWalletName(eth as unknown as Record<string, unknown>), provider: eth });
+      }
+      resolve([...found.values()]);
+    }, timeoutMs),
+  );
+}
+
+export type ConnectFailure = "rejected" | "chain" | "contract" | "no-account" | "error";
+
+export class ConnectError extends Error {
+  constructor(readonly reason: ConnectFailure, message: string = reason) {
+    super(message);
+    this.name = "ConnectError";
+  }
+}
+
+const CELO_HEX = "0xa4ec"; // 42220
+const CELO_PARAMS = { chainId: CELO_HEX, chainName: "Celo", nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 }, rpcUrls: [PUBLIC_RPC], blockExplorerUrls: ["https://celoscan.io"] };
+
+/**
+ * Puts the wallet on Celo (switch, or add then switch). A refusal is a user rejection (code 4001), so
+ * a send that needed the switch ends as "cancelled", never as an unknown outcome.
+ */
+export async function ensureCelo(provider: Eip1193Provider): Promise<void> {
+  const onCelo = async () => Number(await provider.request({ method: "eth_chainId" })) === CELO_CHAIN_ID;
+  if (await onCelo()) return;
+  const refused = () => Object.assign(new ConnectError("chain", "The wallet stayed off the Celo network."), { code: 4001 });
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CELO_HEX }] });
+  } catch (e) {
+    if (isUserRejection(e)) throw refused();
+    // 4902 (unknown chain) and the wallets that report it differently: add Celo, which also switches.
+    try {
+      await provider.request({ method: "wallet_addEthereumChain", params: [CELO_PARAMS] });
+    } catch {
+      throw refused();
+    }
+  }
+  if (!(await onCelo())) throw refused();
+}
+
+/**
+ * True for an account that signs with its own key: no code, or an EIP-7702 delegation (0xef0100…).
+ * Textile checks the taker's signature as an EOA's, so a smart-contract wallet can't take a quote.
+ */
+export async function isPlainAccount(account: Address, getCode: (a: Address) => Promise<Hex | undefined> = defaultGetCode): Promise<boolean> {
+  const code = (await getCode(account)) ?? "0x";
+  return code === "0x" || code.toLowerCase().startsWith("0xef0100");
+}
+
+const defaultGetCode = (address: Address) => createPublicClient({ chain: celo, transport: http(PUBLIC_RPC, { retryCount: 2, timeout: 10_000 }) }).getCode({ address });
+
+/**
+ * Connects a wallet outside MiniPay. `prompt: false` only reuses an account the wallet already
+ * shared with this site (no popup), for a returning visitor.
+ */
+export async function connectInjected(provider: Eip1193Provider, opts: { prompt: boolean; getCode?: (a: Address) => Promise<Hex | undefined> }): Promise<Address> {
+  let accounts: unknown;
+  try {
+    accounts = await provider.request({ method: opts.prompt ? "eth_requestAccounts" : "eth_accounts" });
+  } catch (e) {
+    throw new ConnectError(isUserRejection(e) ? "rejected" : "error", e instanceof Error ? e.message : String(e));
+  }
+  const account = Array.isArray(accounts) && typeof accounts[0] === "string" && ADDRESS_RE.test(accounts[0]) ? (accounts[0] as Address) : null;
+  if (!account) throw new ConnectError("no-account");
+  if (opts.prompt) await ensureCelo(provider);
+  let plain: boolean;
+  try {
+    plain = await isPlainAccount(account, opts.getCode);
+  } catch (e) {
+    throw new ConnectError("error", e instanceof Error ? e.message : String(e));
+  }
+  if (!plain) throw new ConnectError("contract");
+  return account;
+}
+
+/** A wallet outside MiniPay: gas in CELO, Celo checked before every send and typed signature. */
+export function createInjectedWallet(provider: Eip1193Provider, account: Address, name: string): Wallet {
+  const base = createViemSender(provider, account);
+  const signer = createProviderSigner(provider, account);
+  return {
+    account,
+    sender: {
+      account,
+      async send(call, index) {
+        await ensureCelo(provider);
+        return base.send(call, index);
+      },
+    },
+    waiter: createFornoWaiter(),
+    signer: {
+      async signTypedData(typedData) {
+        // Wallets refuse typed data whose domain names another chain than the one they're on.
+        await ensureCelo(provider);
+        return signer.signTypedData(typedData);
+      },
+      personalSign: (message) => signer.personalSign(message),
+    },
+    requestContact: async () => null,
+    real: true,
+    kind: "injected",
+    name,
+    gas: "celo",
+  };
+}
+
+const WALLET_KEY = "arbolito:wallet";
+
+/** The wallet this browser connected last (its id), so a return visit reconnects without a popup. */
+export function rememberedWallet(): string | null {
+  try {
+    return window.localStorage.getItem(WALLET_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberWallet(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(WALLET_KEY, id);
+    else window.localStorage.removeItem(WALLET_KEY);
+  } catch {
+    // Private mode or blocked storage: the visitor just presses Connect again next time.
+  }
 }

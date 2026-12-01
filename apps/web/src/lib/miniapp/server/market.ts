@@ -59,6 +59,8 @@ export async function getBalances(deps: MiniappDeps, account: Address): Promise<
   return {
     account,
     networkFeeMicros: (await networkFeeBalance(deps, account)).toString(),
+    // Only a wallet outside MiniPay uses it; a failed read leaves it out (the fee note waits) rather than failing balances.
+    ...(await deps.chain.getBalance({ address: account }).then((w) => ({ celoWei: w.toString() }), (err: unknown) => (logError("balances celo", err), {}))),
     balances: balances.map((b) => ({ sym: b.sym, amount: b.amount.toString(), decimals: TOKENS[b.sym].decimals })),
     usdMicros: Object.fromEntries(balances.map((b) => [b.sym, b.usdMicros.toString()])) as Record<Sym, string>,
     blockNumber: blockNumber.toString(),

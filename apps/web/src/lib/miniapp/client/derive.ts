@@ -3,7 +3,7 @@
  * worth in micro-USD, totals in the display currency, and per-token autonomy limits from USD presets.
  */
 import type { Sym } from "../contract";
-import { DOLLAR_FEE_RESERVE } from "../contract";
+import { CELO_FEE_RESERVE, DOLLAR_FEE_RESERVE } from "../contract";
 import type { Balances, Rates } from "./api";
 import { CUR_OF, DECIMALS, type Cur } from "./format";
 
@@ -97,15 +97,17 @@ export function balanceOf(balances: Balances | null | undefined, sym: Sym): bigi
 }
 
 /** Dollar gas is debited before the swap; spending the displayed balance can make it revert. */
-export function spendableBalance(balances: Balances | null | undefined, sym: Sym): bigint {
+export function spendableBalance(balances: Balances | null | undefined, sym: Sym, gas: "dollar" | "celo" = "dollar"): bigint {
   const have = balanceOf(balances, sym);
-  if (CUR_OF[sym] !== "USD") return have;
+  // A wallet outside MiniPay pays fees in CELO: its dollars can all be spent.
+  if (CUR_OF[sym] !== "USD" || gas === "celo") return have;
   return have > DOLLAR_FEE_RESERVE ? have - DOLLAR_FEE_RESERVE : 0n;
 }
 
 /** Null while balances are unknown; old cached balances can still price the three dollar tokens. */
-export function hasNetworkFees(balances: Balances | null | undefined): boolean | null {
+export function hasNetworkFees(balances: Balances | null | undefined, gas: "dollar" | "celo" = "dollar"): boolean | null {
   if (!balances) return null;
+  if (gas === "celo") return balances.celoWei === undefined ? null : BigInt(balances.celoWei) >= CELO_FEE_RESERVE;
   if (balances.networkFeeMicros !== undefined) return BigInt(balances.networkFeeMicros) >= DOLLAR_FEE_RESERVE;
   return (["USDT", "USDC", "USAT"] as const).some((s) => balanceOf(balances, s) >= DOLLAR_FEE_RESERVE);
 }

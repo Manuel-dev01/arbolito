@@ -24,7 +24,7 @@ export async function prepareSend(deps: MiniappDeps, req: z.infer<typeof SendPre
   if (req.from === req.to) {
     if (req.amount === undefined) throw badRequest("Pass the amount to send.");
     const amountIn = parseAmount(req.from, req.amount);
-    await checkFeeReserve(deps, account, req.from, amountIn);
+    await checkFeeReserve(deps, account, req.from, amountIn, req.gas);
     const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [recipient, amountIn] });
     const call = tagged(deps, { to: TOKENS[req.from].address as Address, data, value: 0n, label: "send to contact" });
     return { calls: publicCalls([call]), expectedOut: amountIn.toString(), minOut: amountIn.toString() };
@@ -44,6 +44,6 @@ export async function prepareSend(deps: MiniappDeps, req: z.infer<typeof SendPre
     const asked = BigInt(req.approveUpTo);
     approveUpTo = asked < held ? asked : held;
   }
-  const p = await prepareQuote(deps, { quoteId: req.quoteId, account, takerProof: req.takerProof }, { recipient, approveUpTo });
+  const p = await prepareQuote(deps, { quoteId: req.quoteId, account, takerProof: req.takerProof, gas: req.gas }, { recipient, approveUpTo });
   return { calls: p.calls, expectedOut: p.expectedOut, minOut: p.minOut, quoteId: p.quoteId, ...(p.amountIn ? { amountIn: p.amountIn } : {}) };
 }

@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import { TOKENS } from "@arbolito/config";
 import { erc20Abi } from "@arbolito/router";
-import { DOLLAR_FEE_RESERVE, type Sym } from "../contract";
+import { CELO_FEE_RESERVE, DOLLAR_FEE_RESERVE, type Gas, type Sym } from "../contract";
 import type { MiniappDeps } from "./deps";
 import { ApiFailure } from "./errors";
 
@@ -15,8 +15,17 @@ export async function networkFeeBalance(deps: MiniappDeps, account: Address): Pr
   return balances.reduce((a, b) => a > b ? a : b, 0n);
 }
 
-/** MiniPay may choose the source dollar for gas, debited before the token transfer executes. */
-export async function checkFeeReserve(deps: MiniappDeps, account: Address, sym: Sym, amount: bigint): Promise<void> {
+/**
+ * MiniPay may choose the source dollar for gas, debited before the token transfer executes.
+ * A wallet outside MiniPay (gas "celo") pays in CELO instead, so its dollars need no reserve.
+ */
+export async function checkFeeReserve(deps: MiniappDeps, account: Address, sym: Sym, amount: bigint, gas: Gas = "dollar"): Promise<void> {
+  if (gas === "celo") {
+    if (await deps.chain.getBalance({ address: account }) < CELO_FEE_RESERVE) {
+      throw new ApiFailure("network_fee_required", "Add at least 0.1 CELO to this wallet for network fees. No money moved.", 422);
+    }
+    return;
+  }
   if (TOKENS[sym].kind !== "usd") {
     if (await networkFeeBalance(deps, account) < DOLLAR_FEE_RESERVE) {
       throw new ApiFailure("network_fee_required", "Add at least US$ 0.05 in MiniPay for network fees. Pesos, reais and CELO cannot cover the dollar fee MiniPay selects.", 422);

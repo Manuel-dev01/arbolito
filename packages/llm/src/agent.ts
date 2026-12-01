@@ -61,6 +61,8 @@ export interface AgentTurnInput {
   model: string;
   /** Defaults to createLlmClient() (reads env). */
   client?: LlmClient;
+  /** Appended to the system prompt: facts about this user's setup (e.g. a wallet other than MiniPay). */
+  systemNote?: string;
   /** Tool-use rounds before a forced text-only answer. Default 5. */
   maxToolRounds?: number;
   temperature?: number;
@@ -93,7 +95,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const turn: ChatMessage[] = [{ role: "user", content: input.userText }];
   const base: ChatMessage[] = [
-    { role: "system", content: agentSystemPrompt(language) },
+    { role: "system", content: input.systemNote ? `${agentSystemPrompt(language)}\n\n${input.systemNote}` : agentSystemPrompt(language) },
     ...input.history.filter((m) => m.role !== "system"),
   ];
   const cards: AgentCard[] = [];

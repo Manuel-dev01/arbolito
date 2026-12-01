@@ -342,7 +342,7 @@ export async function prepareQuote(deps: MiniappDeps, req: z.infer<typeof Prepar
   const { route, sendRecipient, exactOut } = decodePayload(row.payload);
   if (sendRecipient && opts.recipient?.toLowerCase() !== sendRecipient.toLowerCase()) throw badRequest("This quote belongs to a send. Review it with its saved recipient in Send.");
   // An exact payment may cost up to its tolerance more than previewed: the wallet must cover that.
-  await checkFeeReserve(deps, account, symOf(route.tokenIn), exactOut ? (route.amountIn * (10_000n + EXACT_COST_BPS)) / 10_000n : route.amountIn);
+  await checkFeeReserve(deps, account, symOf(route.tokenIn), exactOut ? (route.amountIn * (10_000n + EXACT_COST_BPS)) / 10_000n : route.amountIn, req.gas);
   const kind = routeKind(route);
   let prepared: Prepared;
   try {

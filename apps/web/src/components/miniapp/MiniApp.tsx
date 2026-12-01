@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatUnits, type Address } from "viem";
-import { displayCurFor, fill, miniT, pickLang, type Lang } from "../../i18n/miniapp";
+import { displayCurFor, fill, forWallet, miniT, pickLang, type Lang } from "../../i18n/miniapp";
 import { cancelText, pauseText } from "@arbolito/rules";
 import { createApiClient, type ApiClient, type AutoStatus, type Balances, type Quote, type Rates, type Rule } from "../../lib/miniapp/client/api";
 import { pricesFrom, limitsFromUsd } from "../../lib/miniapp/client/derive";
@@ -28,7 +28,23 @@ import {
   type SheetRequest,
 } from "../../lib/miniapp/client/mock";
 import { createStore, newId, type Contact, type ReceiptIndexEntry, type Store, type ThemePref } from "../../lib/miniapp/client/store";
-import { createMiniPayWallet, detectMiniPay, getAccount, isUserRejection, pickFeeCurrency, type Wallet } from "../../lib/miniapp/client/wallet";
+import {
+  ConnectError,
+  connectInjected,
+  createInjectedWallet,
+  createMiniPayWallet,
+  detectMiniPay,
+  discoverWallets,
+  getAccount,
+  isUserRejection,
+  pickFeeCurrency,
+  rememberedWallet,
+  rememberWallet,
+  type ConnectFailure,
+  type InjectedWallet,
+  type Wallet,
+} from "../../lib/miniapp/client/wallet";
+import { ADD_CASH_URL } from "./screens/Onboarding";
 import { AppContext, PRESETS, draftLimits, type AppCtx, type AutoDraft, type BalState, type ChangeState, type ChatMsg, type ExecState, type SendState } from "./context";
 import { HEADER, STATE_ALIASES, STEP, TABS, TAB_SCREENS, isScreen, type Screen } from "./screens";
 import { Header } from "./ui";
@@ -50,6 +66,8 @@ interface Boot {
   chat: string | null;
   /** Mock only: /quotes/open returns a waiting Telegram quote. */
   resume: boolean;
+  /** Mock only: act as a wallet outside MiniPay with this name ("" = unnamed). */
+  wallet: string | null;
 }
 
 function readBoot(): Boot {
@@ -63,7 +81,15 @@ function readBoot(): Boot {
     fail: MOCK_FAILS.includes(fail as MockFail) ? (fail as MockFail) : null,
     chat: p.get("chat"),
     resume: p.get("resume") === "1",
+    wallet: mockWalletName(p.get("wallet")),
   };
+}
+
+/** Demo only: ?wallet=metamask shows the app as a wallet outside MiniPay would see it. */
+function mockWalletName(v: string | null): string | null {
+  if (!v) return null;
+  const named: Record<string, string> = { metamask: "MetaMask", rabby: "Rabby", valora: "Valora", injected: "" };
+  return named[v.toLowerCase()] ?? null;
 }
 
 type Env =
@@ -88,8 +114,10 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
   /** The display currency the user picked in Settings (null = from language and region). */
   const [curPick, setCurPick] = useState<Cur | null>(null);
   const [theme, setThemeState] = useState<ThemePref>("system");
-  const t = miniT(lang);
   const [env, setEnv] = useState<Env>({ phase: "boot" });
+  // The copy names the connected wallet (MiniPay's copy as written; another wallet gets its own words).
+  const readyWallet = env.phase === "ready" ? env.wallet : null;
+  const t = useMemo(() => forWallet(miniT(lang), lang, readyWallet), [lang, readyWallet]);
   const bootRef = useRef<Boot | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
   const depth = useRef(0);
@@ -176,6 +204,30 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
 
   const setFeeBalancesRef = useRef<(b: Balances) => void>(() => {});
 
+  // ── A wallet outside MiniPay (MetaMask, Rabby…): connected with a button, fees in CELO ──
+  const startInjected = useCallback((w: InjectedWallet, account: Address) => {
+    const wallet = createInjectedWallet(w.provider, account, w.name);
+    const api = createApiClient({ wallet: { gas: "celo", name: w.name } });
+    setEnv({ phase: "ready", mock: false, account, api, wallet, store: createStore(), persona: null, scenario: {} });
+    // Another account picked in the wallet: start over with it (nothing in flight carries over).
+    const on = (w.provider as { on?: (event: string, cb: (a: unknown) => void) => void }).on;
+    on?.call(w.provider, "accountsChanged", (accounts: unknown) => {
+      if (!Array.isArray(accounts) || String(accounts[0] ?? "").toLowerCase() !== account.toLowerCase()) window.location.reload();
+    });
+  }, []);
+
+  /** The Connect button: asks the wallet for an account and Celo, then opens the app. Null when connected. */
+  const connect = useCallback(async (w: InjectedWallet): Promise<ConnectFailure | null> => {
+    try {
+      const account = await connectInjected(w.provider, { prompt: true });
+      rememberWallet(w.id);
+      startInjected(w, account);
+      return null;
+    } catch (e) {
+      return e instanceof ConnectError ? e.reason : "error";
+    }
+  }, [startInjected]);
+
   // ── Boot: detect MiniPay (or mock), auto-connect, pick the first screen ──
   const boot = useCallback(async () => {
     const b = bootRef.current ?? readBoot();
@@ -192,19 +244,31 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
       const alias = b.state ? STATE_ALIASES[b.state] : undefined;
       const scenario: MockScenario = { ...(alias?.scenario ?? {}), fail: b.fail, openQuote: b.resume, lang: l };
       const server = createMockServer(scenario);
-      const api = createApiClient({ fetch: server.fetch });
+      const injected = b.wallet ?? undefined;
+      const api = createApiClient({ fetch: server.fetch, ...(injected !== undefined ? { wallet: { gas: "celo" as const, name: injected } } : {}) });
       const store = createStore(memoryKV());
       if (!scenario.noContacts) for (const c of MOCK_CONTACTS[l]) store.saveContact(MOCK_ACCOUNT, { ...c, id: newId() });
       for (const s of server.schedules()) store.saveSchedule(MOCK_ACCOUNT, s);
       for (const r of [...server.receiptIndex()].reverse()) store.addReceipt(MOCK_ACCOUNT, r);
       store.setOnboarded(MOCK_ACCOUNT);
-      const wallet = createMockWallet({ lang: l, fail: b.fail, confirm: (req) => new Promise<boolean>((resolve) => setMpReq({ req, resolve })) });
+      const wallet = createMockWallet({ lang: l, fail: b.fail, injected, confirm: (req) => new Promise<boolean>((resolve) => setMpReq({ req, resolve })) });
       setEnv({ phase: "ready", mock: true, account: MOCK_ACCOUNT, api, wallet, store, persona: MOCK_PERSONA[l], scenario });
       return;
     }
 
     const det = detectMiniPay();
     if (det.kind === "none") {
+      // A wallet this browser connected before reconnects without a popup (eth_accounts only).
+      const remembered = rememberedWallet();
+      const found = remembered ? (await discoverWallets()).find((w) => w.id === remembered) : undefined;
+      if (found) {
+        try {
+          startInjected(found, await connectInjected(found.provider, { prompt: false }));
+          return;
+        } catch {
+          // Not shared with this site anymore, or now a contract account: the connect screen decides.
+        }
+      }
       setEnv({ phase: "no-minipay" });
       return;
     }
@@ -221,7 +285,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     } catch {
       setEnv({ phase: "conn-fail" });
     }
-  }, []);
+  }, [startInjected]);
   useEffect(() => {
     void boot();
   }, [boot]);
@@ -1040,7 +1104,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     return (
       <div className="mp-root">
         <div className="mp-app" lang={lang}>
-          <Gate kind={env.phase} t={t} linkCode={mode === "link" ? codeFromUrl() : null} onRetry={() => { setEnv({ phase: "boot" }); void boot(); }} />
+          <Gate kind={env.phase} t={t} linkCode={mode === "link" ? codeFromUrl() : null} onRetry={() => { setEnv({ phase: "boot" }); void boot(); }} onConnect={env.phase === "no-minipay" ? connect : undefined} />
         </div>
       </div>
     );
@@ -1071,6 +1135,22 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     showError,
     setSheet,
     openLink,
+    addDollars: () => {
+      if (env.wallet.kind === "minipay") {
+        toast(t.toastMP);
+        if (!env.mock) openLink(ADD_CASH_URL);
+        return;
+      }
+      // Outside MiniPay, dollars arrive by sending them on Celo to this address.
+      const copied = navigator.clipboard?.writeText(env.account);
+      if (copied) void copied.then(() => toast(t.addrCopied), () => toast(env.account));
+      else toast(env.account);
+    },
+    disconnect: () => {
+      rememberWallet(null);
+      if (env.mock) return void (window.location.href = window.location.pathname);
+      window.location.reload();
+    },
     bal,
     rates,
     prices,
@@ -1091,7 +1171,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
       const country = sym === "wBRL" ? "BR" : "AR";
       const url = `https://ramp.ripio.com/?country=${country}&chain=42220&token=${sym === "wBRL" ? "WBRL" : "WARS"}&address=${env.account}`;
       if (env.mock) {
-        toast(t.toastMP.replace("MiniPay", "Ripio"));
+        toast(t.toastRipio);
         go("add-waiting");
         return;
       }

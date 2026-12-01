@@ -17,7 +17,7 @@ const usd = (items: { amount: string }[]) => items.reduce((n, i) => n + parseHum
 
 /** Who gets paid and how much: one amount per saved payee. */
 export function PayoutPick() {
-  const { t, lang, contacts, bal, prices, payout, go } = useApp();
+  const { t, lang, contacts, bal, prices, payout, go, wallet } = useApp();
   const list = contacts.filter(payable);
   const left = contacts.length - list.length;
   const value = (c: (typeof list)[number]) => (payout.exact[c.id] ? exactAmount(payout.amounts[c.id]) : payoutAmount(payout.amounts[c.id]));
@@ -25,7 +25,7 @@ export function PayoutPick() {
   // Local amounts are estimated here; the review prices them.
   const total = picked.reduce((n, c) => n + (payout.exact[c.id] ? (parseHuman(value(c)!, 6) * (prices[c.cur] ?? 0n)) / 1_000_000n : parseHuman(value(c)!, 6)), 0n);
   const about = picked.some((c) => payout.exact[c.id]);
-  const have = spendableBalance(bal.data, PAY_SYM);
+  const have = spendableBalance(bal.data, PAY_SYM, wallet.gas);
   const over = bal.data !== null && total > have;
   const bad = list.some((c) => (payout.amounts[c.id] ?? "").trim() !== "" && value(c) === null);
   const primary = payout.reviewing
@@ -94,10 +94,10 @@ export function PayoutPick() {
 
 /** Everything at once, before anything is signed. */
 export function PayoutReview() {
-  const { t, lang, bal, payout, paydays, go } = useApp();
+  const { t, lang, bal, payout, paydays, go, wallet } = useApp();
   const items = payout.review;
   if (!items?.length) return <PayoutPick />;
-  const over = bal.data !== null && items.reduce((n, i) => n + costCap(i), 0n) > spendableBalance(bal.data, PAY_SYM);
+  const over = bal.data !== null && items.reduce((n, i) => n + costCap(i), 0n) > spendableBalance(bal.data, PAY_SYM, wallet.gas);
   return (
     <Frame note={t.poSignNote} primary={over ? { label: t.insufficient, kind: "off" } : { label: fill(payout.reviewMoves?.length ? t.pdPayAnyway : t.poConfirm, { n: String(items.length) }), onClick: payout.confirm }} secondary={{ label: t.cancel, onClick: () => go(payout.reviewMoves ? "home" : "payout") }}>
       <div className="mp-pad" style={{ gap: 14, paddingTop: 4 }}>

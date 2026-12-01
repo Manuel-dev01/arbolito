@@ -306,6 +306,8 @@ export function createMockServer(scenario: MockScenario) {
           { sym: "USDT", amount: parseHuman(String(units.USD), 6).toString(), decimals: 6 },
         ],
         usdMicros: { wARS: usd("ARS", units.ARS).toString(), wBRL: usd("BRL", units.BRL).toString(), wCOP: "0", wMXN: "0", cNGN: "0", USDT: usd("USD", units.USD).toString(), USAT: "0", USDC: "0" },
+        // What a wallet outside MiniPay pays fees with (?wallet=…): 0.5 CELO, none when empty.
+        celoWei: scenario.emptyBalances ? "0" : parseHuman("0.5", 18).toString(),
         blockNumber: "79491985",
       });
     }
@@ -517,7 +519,8 @@ export interface SheetRequest {
 }
 
 /** A fake wallet: every send or signature waits on the app's fake MiniPay sheet. */
-export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boolean>; fail?: MockFail | null; lang: Lang }): Wallet {
+/** `injected`: the demo as another wallet would see it (?wallet=metamask): its name, gas in CELO, no contact picker. */
+export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boolean>; fail?: MockFail | null; lang: Lang; injected?: string }): Wallet {
   const reject = () => Object.assign(new Error("User rejected the request."), { code: 4001, name: "UserRejectedRequestError" });
   const labels = new Map<Hex, string>();
   const isApproval = (data: string) => data.startsWith("0x095ea7b3");
@@ -528,6 +531,9 @@ export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boo
   return {
     account: MOCK_ACCOUNT,
     real: false,
+    kind: opts.injected ? "injected" : "minipay",
+    name: opts.injected ?? "MiniPay",
+    gas: opts.injected ? "celo" : "dollar",
     sender: {
       async send(call) {
         if (!(await opts.confirm({ kind: "tx", label: call.label }))) throw reject();
@@ -554,6 +560,7 @@ export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boo
       },
     },
     async requestContact() {
+      if (opts.injected) return null;
       await sleep(300);
       return { name: opts.lang === "pt" ? "Camila Rocha" : "Tomás Ribeiro", address: "0x9a0c000000000000000000000000000000000004" };
     },

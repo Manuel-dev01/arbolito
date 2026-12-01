@@ -7,7 +7,7 @@ import { LlmConfigError, LlmError, TOKEN_SYMBOLS, ToolUserError, detectLanguage,
 import { parseRule } from "@arbolito/rules";
 import { erc20Abi, effectiveRate, fiatOf, fmtAmount, referenceRate } from "@arbolito/router";
 import type { ChatPayout, ChatRequest, ChatResponse, ChatSend, QuoteResponse, RuleCard, Sym } from "../contract";
-import { DOLLAR_FEE_RESERVE, EXACT_OUT } from "../contract";
+import { CELO_FEE_RESERVE, DOLLAR_FEE_RESERVE, EXACT_OUT } from "../contract";
 import type { MiniappDeps } from "./deps";
 import { ApiFailure, badRequest, notReady, rateLimited, upstream } from "./errors";
 import { checkFeeReserve, networkFeeBalance } from "./fees";
@@ -76,6 +76,8 @@ export interface ChatContext {
   userAddresses?: string[];
   /** Rule drafts made this turn (rendered as cards). */
   rules: z.infer<typeof RuleCard>[];
+  /** "celo" for a wallet outside MiniPay: it pays network fees in CELO. */
+  gas?: "dollar" | "celo";
 }
 
 export function buildChatHandlers(
@@ -96,8 +98,14 @@ export function buildChatHandlers(
   return {
     async get_balances() {
       const { balances } = await readBalances(deps, account);
+      const list = balances.map((b) => ({ token: b.sym, amount: fmtAmount(TOKENS[b.sym].address, b.amount) }));
+      if (ctx.gas === "celo") {
+        // Outside MiniPay the wallet pays network fees in CELO, so the dollars keep no reserve.
+        const celo = await deps.chain.getBalance({ address: account });
+        return { data: { wallet: account, balances: list, maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(b.amount, TOKENS[b.sym].decimals)])), networkFees: { celo: formatUnits(celo, 18), recommendedMinCelo: formatUnits(CELO_FEE_RESERVE, 18), ready: celo >= CELO_FEE_RESERVE, note: "This wallet pays network fees in CELO. If ready is false, ask the user to add a little CELO to this wallet before confirming." } } };
+      }
       const feeBalance = await networkFeeBalance(deps, account);
-      return { data: { wallet: account, balances: balances.map((b) => ({ token: b.sym, amount: fmtAmount(TOKENS[b.sym].address, b.amount) })), maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(TOKENS[b.sym].kind === "usd" ? (b.amount > DOLLAR_FEE_RESERVE ? b.amount - DOLLAR_FEE_RESERVE : 0n) : b.amount, TOKENS[b.sym].decimals)])), networkFees: { availableMicros: feeBalance.toString(), recommendedMinDollars: "0.05", ready: feeBalance >= 50_000n, note: "MiniPay needs a dollar stablecoin balance for network fees even when selling pesos. If ready is false, ask the user to add dollars in MiniPay before confirming." } } };
+      return { data: { wallet: account, balances: list, maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(TOKENS[b.sym].kind === "usd" ? (b.amount > DOLLAR_FEE_RESERVE ? b.amount - DOLLAR_FEE_RESERVE : 0n) : b.amount, TOKENS[b.sym].decimals)])), networkFees: { availableMicros: feeBalance.toString(), recommendedMinDollars: "0.05", ready: feeBalance >= 50_000n, note: "MiniPay needs a dollar stablecoin balance for network fees even when selling pesos. If ready is false, ask the user to add dollars in MiniPay before confirming." } } };
     },
 
     async get_quote(args) {
@@ -157,7 +165,7 @@ export function buildChatHandlers(
       try {
         const have = await deps.chain.readContract({ address: TOKENS[args.token].address, abi: erc20Abi, functionName: "balanceOf", args: [account] });
         if (amountIn > have) throw new ToolUserError("That amount exceeds the wallet balance. Read get_balances and use maximumSend for 'all', leaving the fee reserve.", "bad_request");
-        await checkFeeReserve(deps, account, args.token, amountIn);
+        await checkFeeReserve(deps, account, args.token, amountIn, ctx.gas);
         const quote = args.token === to ? null : await createQuote(deps, { from: args.token, to, amount: args.amount, account, lang: lang as "es" | "pt" | "en" }, { recipient });
         const send = { id: randomUUID(), recipient, recipientName: contact?.name ?? recipient, from: args.token, to, amount: args.amount, quote };
         (ctx.sends ??= []).push(send);
@@ -297,6 +305,15 @@ export function buildChatHandlers(
 
 const EXT: Record<string, string> = { "audio/ogg": "ogg", "audio/webm": "webm", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/x-m4a": "m4a" };
 
+/**
+ * The chat's tools and prompt speak of MiniPay. A user outside MiniPay confirms in another wallet
+ * and pays network fees in CELO: the reply has to say so. (Only the name the app sends; not trusted further.)
+ */
+const walletNote = (wallet: string) => {
+  const name = wallet.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 40) || "their wallet";
+  return `This user is not in MiniPay: they connected ${name}. Wherever these instructions or tool notes say MiniPay, they confirm in ${name} instead. Their network fees are paid in CELO, not dollars; MiniPay's own Deposit, Withdraw, contacts picker and Activity are not available to them.`;
+};
+
 /** POST /chat: one agent turn (text or a voice note). */
 export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatRequest>, ip: string): Promise<z.infer<typeof ChatResponse>> {
   const account = req.account.toLowerCase() as Address;
@@ -326,7 +343,7 @@ export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatReques
   const history = await store.loadHistory(user.id, HISTORY_LIMIT);
   const quotes: z.infer<typeof QuoteResponse>[] = [];
   const ctx: ChatContext = {
-    contacts: req.contacts ?? [], rules: [], sends: [], payouts: [],
+    contacts: req.contacts ?? [], rules: [], sends: [], payouts: [], gas: req.gas,
     userAddresses: [...history.filter((m) => m.role === "user").map((m) => typeof m.content === "string" ? m.content : ""), userText].flatMap((s) => s.match(/0x[0-9a-fA-F]{40}\b/g) ?? []),
   };
   let result;
@@ -337,6 +354,7 @@ export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatReques
       // Reply in the language the user wrote in (the app language is the fallback when it is unclear).
       language: detectLanguage(userText, req.lang),
       tools: buildChatHandlers(deps, user, account, req.lang, quotes, ctx),
+      ...(req.wallet ? { systemNote: walletNote(req.wallet) } : {}),
       model: deps.agentModel,
       client: deps.llm(),
     });

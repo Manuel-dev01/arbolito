@@ -9,6 +9,11 @@ export const MINIAPP_LANGS: Lang[] = ["es", "pt", "en"];
 
 const es = {
   back: "Atrás", close: "Cerrar", langName: "Español", langPick: "Idioma",
+  walletName: "MiniPay",
+  gwT: "Conectá tu billetera", gwOrT: "O conectá tu billetera", gwB: "Usá Arbolito desde MetaMask, Rabby u otra billetera de Celo en este navegador. Cada operación la confirmás en tu billetera, y las comisiones de red se pagan en CELO.", gwBtn: "Conectar {x}", gwBrowser: "billetera del navegador",
+  gwNone: "No encontramos una billetera en este navegador. En el teléfono, abrí esta página desde el navegador de tu app de billetera; en la computadora, instalá una como MetaMask o Rabby.", gwOpenMM: "Abrir en MetaMask", gwConnecting: "Conectando…",
+  gwErrRejected: "Cancelaste la conexión. No se movió plata.", gwErrChain: "Tu billetera tiene que estar en la red Celo. Cambiala a Celo y probá de nuevo.", gwErrContract: "Esta es una billetera de contrato inteligente. Arbolito necesita una billetera que firme con su propia clave, como MetaMask o Rabby.", gwErr: "No pudimos conectar con esa billetera. Probá de nuevo.",
+  gwConnected: "Conectada con {x}", gwDisconnect: "Desconectar", toastRipio: "Abriendo Ripio…", addrCopied: "Dirección copiada",
   langLabels: { es: "Español (Argentina)", pt: "Português (Brasil)", en: "English" } as Record<Lang, string>,
   curName: { ARS: "Pesos ARS", BRL: "Reales", COP: "Pesos COP", MXN: "Pesos MXN", NGN: "Nairas", USD: "Dólares" } as Record<Cur, string>,
   curLower: { ARS: "pesos argentinos", BRL: "reales", COP: "pesos colombianos", MXN: "pesos mexicanos", NGN: "nairas", USD: "dólares" } as Record<Cur, string>,
@@ -88,6 +93,11 @@ export type MiniDict = typeof es;
 
 const pt: MiniDict = {
   back: "Voltar", close: "Fechar", langName: "Português", langPick: "Idioma",
+  walletName: "MiniPay",
+  gwT: "Conecte sua carteira", gwOrT: "Ou conecte sua carteira", gwB: "Use o Arbolito com MetaMask, Rabby ou outra carteira da Celo neste navegador. Você confirma cada operação na sua carteira, e as taxas de rede são pagas em CELO.", gwBtn: "Conectar {x}", gwBrowser: "carteira do navegador",
+  gwNone: "Não encontramos uma carteira neste navegador. No celular, abra esta página pelo navegador do app da sua carteira; no computador, instale uma como MetaMask ou Rabby.", gwOpenMM: "Abrir no MetaMask", gwConnecting: "Conectando…",
+  gwErrRejected: "Você cancelou a conexão. Nenhum dinheiro foi movido.", gwErrChain: "Sua carteira precisa estar na rede Celo. Troque para Celo e tente de novo.", gwErrContract: "Esta é uma carteira de contrato inteligente. O Arbolito precisa de uma carteira que assine com a própria chave, como MetaMask ou Rabby.", gwErr: "Não conseguimos conectar com essa carteira. Tente de novo.",
+  gwConnected: "Conectada com {x}", gwDisconnect: "Desconectar", toastRipio: "Abrindo o Ripio…", addrCopied: "Endereço copiado",
   langLabels: es.langLabels,
   curName: { ARS: "Pesos ARS", BRL: "Reais", COP: "Pesos COP", MXN: "Pesos MXN", NGN: "Nairas", USD: "Dólares" },
   curLower: { ARS: "pesos argentinos", BRL: "reais", COP: "pesos colombianos", MXN: "pesos mexicanos", NGN: "nairas", USD: "dólares" },
@@ -164,6 +174,11 @@ const pt: MiniDict = {
 
 const en: MiniDict = {
   back: "Back", close: "Close", langName: "English", langPick: "Language",
+  walletName: "MiniPay",
+  gwT: "Connect your wallet", gwOrT: "Or connect your wallet", gwB: "Use Arbolito from MetaMask, Rabby or another Celo wallet in this browser. You confirm every operation in your wallet, and network fees are paid in CELO.", gwBtn: "Connect {x}", gwBrowser: "browser wallet",
+  gwNone: "No wallet found in this browser. On a phone, open this page in your wallet app's browser; on a computer, install one such as MetaMask or Rabby.", gwOpenMM: "Open in MetaMask", gwConnecting: "Connecting…",
+  gwErrRejected: "You cancelled the connection. No money moved.", gwErrChain: "Your wallet needs to be on the Celo network. Switch it to Celo and try again.", gwErrContract: "This is a smart-contract wallet. Arbolito needs a wallet that signs with its own key, such as MetaMask or Rabby.", gwErr: "We couldn't connect to that wallet. Try again.",
+  gwConnected: "Connected with {x}", gwDisconnect: "Disconnect", toastRipio: "Opening Ripio…", addrCopied: "Address copied",
   langLabels: es.langLabels,
   curName: { ARS: "Pesos ARS", BRL: "Reais", COP: "Pesos COP", MXN: "Pesos MXN", NGN: "Naira", USD: "Dollars" },
   curLower: { ARS: "Argentine pesos", BRL: "reais", COP: "Colombian pesos", MXN: "Mexican pesos", NGN: "naira", USD: "dollars" },
@@ -239,6 +254,81 @@ const en: MiniDict = {
 };
 
 const DICTS: Record<Lang, MiniDict> = { es, pt, en };
+
+// ── A wallet other than MiniPay ─────────────────────────────────────────────
+
+/** What changes when the wallet isn't MiniPay: its deposit, withdraw, contacts and fees aren't there. */
+const OUTSIDE_MINIPAY: Record<Lang, Partial<MiniDict>> = {
+  es: {
+    opensMP: "Copia tu dirección", addCashT: "Dólares en Celo", addCashS: "Mandá USD₮ o USDC por la red Celo a la dirección de tu billetera. Tocá para copiarla.",
+    onlyHere: "Arbolito muestra tus pesos, reales y nairas. Tu billetera quizás solo liste los tokens que le agregaste.", alsoInMP: "también en tu billetera",
+    emptyBody: "Mandá dólares por Celo a tu billetera, o sumá pesos y reales desde Ripio.", seeInMP: "Ver en Celoscan", openActivity: "Ver en Celoscan",
+    sendEmptyB: "Por seguridad, Arbolito solo envía a personas que guardaste. Agregalas con la dirección de su billetera.", arrives: "Llega en segundos a su billetera.",
+    addrLbl: "Dirección de su billetera", addrHelp: "Su dirección en Celo (0x…). Confirmala con esa persona antes de guardarla.", needAddr: "Para enviar, agregá la dirección de su billetera en Ver detalles.",
+    poLeftOut: "Para aparecer acá, un contacto necesita la dirección de su billetera y una moneda local para recibir.", poEmptyB: "Guardá contactos con la dirección de su billetera y la moneda en la que reciben.",
+    sendSafety: "Arbolito solo envía a contactos que guardaste, con la dirección de su billetera.", secPhoneT: "Si cambiás de dispositivo",
+    secPhoneB: "Tus claves las guarda tu billetera; Arbolito no guarda ninguna. Conectá la misma billetera donde quieras y tus saldos vuelven a aparecer.",
+    setFoot: "Arbolito beta · sin comisión durante la beta. Tus dólares quedan en tu billetera: envialos desde ahí.", wdUsdT: "Dólares → tu billetera", wdUsdB: "Tus dólares ya están en tu billetera. Envialos desde ahí.",
+    networkFeeNote: "Tu billetera paga las comisiones de red en CELO: agregale al menos 0,1 CELO. No se movió plata.", addNetworkFees: "Copiar mi dirección",
+    feeReserveNote: "Las comisiones de red se pagan en CELO, así que tenés todos tus dólares disponibles.",
+  },
+  pt: {
+    opensMP: "Copia seu endereço", addCashT: "Dólares na Celo", addCashS: "Envie USD₮ ou USDC pela rede Celo para o endereço da sua carteira. Toque para copiar.",
+    onlyHere: "O Arbolito mostra seus pesos, reais e nairas. Sua carteira pode listar só os tokens que você adicionou.", alsoInMP: "também na sua carteira",
+    emptyBody: "Envie dólares pela Celo para sua carteira, ou adicione pesos e reais pelo Ripio.", seeInMP: "Ver no Celoscan", openActivity: "Ver no Celoscan",
+    sendEmptyB: "Por segurança, o Arbolito só envia para pessoas que você salvou. Adicione com o endereço da carteira delas.", arrives: "Chega em segundos na carteira da pessoa.",
+    addrLbl: "Endereço da carteira", addrHelp: "O endereço na Celo (0x…). Confirme com a pessoa antes de salvar.", needAddr: "Para enviar, adicione o endereço da carteira em Ver detalhes.",
+    poLeftOut: "Para aparecer aqui, um contato precisa do endereço da carteira e de uma moeda local para receber.", poEmptyB: "Salve contatos com o endereço da carteira e a moeda em que recebem.",
+    sendSafety: "O Arbolito só envia para contatos que você salvou, com o endereço da carteira.", secPhoneT: "Se você trocar de aparelho",
+    secPhoneB: "Suas chaves ficam na sua carteira; o Arbolito não guarda nenhuma. Conecte a mesma carteira em qualquer lugar e seus saldos voltam.",
+    setFoot: "Arbolito beta · sem comissão durante a beta. Seus dólares ficam na sua carteira: envie de lá.", wdUsdT: "Dólares → sua carteira", wdUsdB: "Seus dólares já estão na sua carteira. Envie de lá.",
+    networkFeeNote: "Sua carteira paga as taxas de rede em CELO: adicione pelo menos 0,1 CELO. Nenhum dinheiro foi movido.", addNetworkFees: "Copiar meu endereço",
+    feeReserveNote: "As taxas de rede são pagas em CELO, então todos os seus dólares estão disponíveis.",
+  },
+  en: {
+    opensMP: "Copies your address", addCashT: "Dollars on Celo", addCashS: "Send USD₮ or USDC on the Celo network to your wallet's address. Tap to copy it.",
+    onlyHere: "Arbolito shows your pesos, reais and naira. Your wallet may only list the tokens you added to it.", alsoInMP: "also in your wallet",
+    emptyBody: "Send dollars on Celo to your wallet, or add pesos and reais from Ripio.", seeInMP: "See on Celoscan", openActivity: "See on Celoscan",
+    sendEmptyB: "For safety, Arbolito only sends to people you saved. Add them with their wallet address.", arrives: "Arrives in seconds in their wallet.",
+    addrLbl: "Their wallet address", addrHelp: "Their address on Celo (0x…). Check it with them before you save it.", needAddr: "To send, add their wallet address under See details.",
+    poLeftOut: "To appear here, a contact needs a wallet address and a local currency to receive.", poEmptyB: "Save contacts with their wallet address and the currency they receive.",
+    sendSafety: "Arbolito only sends to contacts you saved, with their wallet address.", secPhoneT: "If you change devices",
+    secPhoneB: "Your wallet keeps your keys; Arbolito keeps none. Connect the same wallet anywhere and your balances show again.",
+    setFoot: "Arbolito beta · no fee during beta. Your dollars stay in your wallet: send them from there.", wdUsdT: "Dollars → your wallet", wdUsdB: "Your dollars are already in your wallet. Send them from there.",
+    networkFeeNote: "Your wallet pays network fees in CELO: add at least 0.1 CELO to it. No money moved.", addNetworkFees: "Copy my address",
+    feeReserveNote: "Network fees are paid in CELO, so all your dollars are available.",
+  },
+};
+
+/** Keys about the MiniPay app itself (opening it, its gate) or another person's MiniPay: never renamed. */
+const KEEP_MINIPAY = new Set<string>(["copyAppLink", "handoffNote", "noMpTitle", "noMpBody", "noMp1", "noMp2", "noMp3", "openMP", "lookupOk", "lookupNo", "ctNoAddr", "fromPhone"]);
+
+/** "MiniPay" → "your wallet" in each language, for a wallet that gave no name (articles agree in pt). */
+const GENERIC: Record<Lang, [RegExp, string][]> = {
+  es: [[/\btu MiniPay\b/g, "tu billetera"], [/\b(en|de) MiniPay\b/g, "$1 tu billetera"], [/MiniPay/g, "tu billetera"]],
+  pt: [[/\bseu MiniPay\b/g, "sua carteira"], [/\bno MiniPay\b/g, "na sua carteira"], [/\bpelo MiniPay\b/g, "pela sua carteira"], [/\bdo MiniPay\b/g, "da sua carteira"], [/\bO MiniPay\b/g, "A sua carteira"], [/\bo MiniPay\b/g, "a sua carteira"], [/MiniPay/g, "sua carteira"]],
+  en: [[/\byour MiniPay wallet\b/g, "your wallet"], [/\byour MiniPay\b/g, "your wallet"], [/MiniPay's/g, "your wallet's"], [/MiniPay/g, "your wallet"]],
+};
+
+const capitalize = (s: string) => s.replace(/(^|[.!?…]\s+)(tu|sua|your)\b/g, (_m, pre: string, w: string) => pre + w[0]!.toUpperCase() + w.slice(1));
+
+/**
+ * The copy for the connected wallet. MiniPay keeps the copy as written; another wallet gets its own
+ * name where the text means the payer's wallet, and its own words for what only MiniPay has.
+ */
+export function forWallet(t: MiniDict, lang: Lang, wallet: { kind: "minipay" | "injected"; name: string } | null): MiniDict {
+  if (!wallet || wallet.kind === "minipay") return t;
+  const name = wallet.name.trim();
+  const rename = (s: string) => {
+    if (name) return s.replace(/MiniPay/g, name);
+    let out = s;
+    for (const [re, to] of GENERIC[lang]) out = out.replace(re, to);
+    return capitalize(out);
+  };
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(t)) out[k] = typeof v === "string" && !KEEP_MINIPAY.has(k) && k !== "walletName" ? rename(v) : v;
+  return { ...(out as MiniDict), ...OUTSIDE_MINIPAY[lang], walletName: name || t.gwBrowser };
+}
 
 export function miniT(lang: Lang): MiniDict {
   return DICTS[lang] ?? es;

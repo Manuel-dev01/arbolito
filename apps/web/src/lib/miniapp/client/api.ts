@@ -65,6 +65,8 @@ export const SendPrepareRequest = z.object({
   approveUpTo: z.string().regex(/^\d+$/).optional(),
   /** Exact payments: what must arrive. */
   amountOut: z.string().optional(),
+  /** Set by the client for a wallet outside MiniPay (fees in CELO). */
+  gas: PrepareRequest.shape.gas,
 });
 export type SendPrepareRequest = z.infer<typeof SendPrepareRequest>;
 
@@ -129,6 +131,8 @@ export interface ApiOptions {
   /** Origin + prefix, default "/api/miniapp". */
   base?: string;
   fetch?: FetchLike;
+  /** A wallet outside MiniPay: fees in CELO, and its name for the chat ("MetaMask"). */
+  wallet?: { gas: "celo"; name: string };
 }
 
 const SendPrepareResponse = CallsResponse.extend({ expectedOut: z.string().regex(/^\d+$/), minOut: z.string().regex(/^\d+$/), amountIn: z.string().regex(/^\d+$/).optional() });
@@ -184,6 +188,8 @@ export function createApiClient(opts: ApiOptions = {}): ApiClient {
   }
 
   const q = (account: string) => `?account=${encodeURIComponent(account)}`;
+  // The server checks network fees in CELO for a wallet outside MiniPay (dollars otherwise).
+  const gas = opts.wallet ? { gas: opts.wallet.gas } : {};
 
   return {
     rates: () => call(RatesResponse, "/rates"),
@@ -192,7 +198,7 @@ export function createApiClient(opts: ApiOptions = {}): ApiClient {
     quoteById: (id, account) => call(QuoteResponse, `/quote/${encodeURIComponent(id)}?account=${account}`),
     openQuote: async (account) => (await call(OpenQuoteResponse, `/quotes/open${q(account)}`)).quote,
     listReceipts: async (account) => (await call(ReceiptsListResponse, `/receipts${q(account)}`)).receipts,
-    prepare: async (r) => call(PrepareResponse, "/prepare", { method: "POST", body: req(PrepareRequest, r) }),
+    prepare: async (r) => call(PrepareResponse, "/prepare", { method: "POST", body: req(PrepareRequest, { ...r, ...gas }) }),
     submit: async (r) => call(SubmitResponse, "/submit", { method: "POST", body: req(SubmitRequest, r) }),
     receipt: (id) => call(ReceiptResponse, `/receipt/${encodeURIComponent(id)}`),
     autonomyPlan: async (r) => call(CallsResponse, "/autonomy/plan", { method: "POST", body: req(AutonomyPlanRequest, r) }),
@@ -202,10 +208,10 @@ export function createApiClient(opts: ApiOptions = {}): ApiClient {
     revokePlan: async (r) => call(CallsResponse, "/autonomy/revoke-plan", { method: "POST", body: req(RevokePlanRequest, r) }),
     ratePrepare: async (r) => call(CallsResponse, "/rate/prepare", { method: "POST", body: req(RatePrepareRequest, r) }),
     autonomyPause: (req) => call(PauseResponse, "/autonomy/pause", { method: "POST", body: req }),
-    chat: async (r) => call(ChatResponse, "/chat", { method: "POST", body: req(ChatRequest, r) }),
+    chat: async (r) => call(ChatResponse, "/chat", { method: "POST", body: req(ChatRequest, opts.wallet ? { ...r, ...gas, wallet: opts.wallet.name || undefined } : r) }),
     linkConfirm: async (r) => call(LinkConfirmResponse, "/link/confirm", { method: "POST", body: req(LinkConfirmRequest, r) }),
     reject: async (r) => call(RejectResponse, "/reject", { method: "POST", body: req(RejectRequest, r) }),
-    sendPrepare: async (r) => call(SendPrepareResponse, "/send/prepare", { method: "POST", body: req(SendPrepareRequest, r) }),
+    sendPrepare: async (r) => call(SendPrepareResponse, "/send/prepare", { method: "POST", body: req(SendPrepareRequest, { ...r, ...gas }) }),
     listRules: (account) => call(RulesListResponse, `/rules${q(account)}`),
     confirmRule: async (r) => (await call(RuleResponse, "/rules/confirm", { method: "POST", body: req(RuleConfirmRequest, r) })).rule,
     cancelRule: async (r) => (await call(RuleResponse, "/rules/cancel", { method: "POST", body: req(RuleCancelRequest, r) })).rule,

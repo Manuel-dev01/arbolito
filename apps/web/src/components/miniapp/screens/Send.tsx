@@ -28,8 +28,10 @@ function usePickFromMiniPay() {
 }
 
 export function SendList() {
-  const { t, contacts, setSend, go, payout, paydays } = useApp();
+  const { t, contacts, setSend, go, payout, paydays, wallet } = useApp();
   const pick = usePickFromMiniPay();
+  // Only MiniPay has a contacts picker; other wallets add people by their address.
+  const canPick = wallet.kind === "minipay";
   const [q, setQ] = useState("");
   if (contacts.length === 0)
     return (
@@ -40,9 +42,11 @@ export function SendList() {
           </div>
           <h1 className="mp-h1 md">{t.sendEmptyT}</h1>
           <p className="mp-p">{t.sendEmptyB}</p>
-          <button type="button" className="mp-link inline" style={{ alignSelf: "flex-start", fontSize: 16, minHeight: 48 }} onClick={() => void pick()}>
-            {t.fromPhone}
-          </button>
+          {canPick ? (
+            <button type="button" className="mp-link inline" style={{ alignSelf: "flex-start", fontSize: 16, minHeight: 48 }} onClick={() => void pick()}>
+              {t.fromPhone}
+            </button>
+          ) : null}
         </div>
       </Frame>
     );
@@ -104,9 +108,11 @@ export function SendList() {
           <button type="button" className="mp-btn quiet" style={{ borderRadius: 14, minHeight: 52, fontSize: 16 }} onClick={() => go("send-add")}>
             + {t.addContact}
           </button>
-          <button type="button" className="mp-link" style={{ minHeight: 48, fontSize: 16 }} onClick={() => void pick()}>
-            {t.fromPhone}
-          </button>
+          {canPick ? (
+            <button type="button" className="mp-link" style={{ minHeight: 48, fontSize: 16 }} onClick={() => void pick()}>
+              {t.fromPhone}
+            </button>
+          ) : null}
         </div>
         <div className="mp-meta">{t.sendSafety}</div>
       </div>
@@ -115,8 +121,10 @@ export function SendList() {
 }
 
 export function SendAdd() {
-  const { t, lang, saveContact, setSend, go, toast } = useApp();
+  const { t, lang, saveContact, setSend, go, toast, wallet } = useApp();
   const pick = usePickFromMiniPay();
+  // Outside MiniPay there is no picker or phone lookup: the address is how a contact is saved.
+  const minipay = wallet.kind === "minipay";
   const [init] = useState(() => {
     const p = picked;
     picked = null;
@@ -127,10 +135,10 @@ export function SendAdd() {
   const [tag, setTag] = useState("");
   const [cur, setCur] = useState<Cur>(lang === "pt" ? "BRL" : "ARS");
   const [address, setAddress] = useState(init?.address ?? "");
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(!minipay);
   const fromPicker = !!init && address === init.address;
   const badAddr = address.trim() !== "" && !ADDRESS_RE.test(address.trim());
-  const ok = name.trim().length > 0 && (phone.trim().length > 0 || ADDRESS_RE.test(address.trim())) && !badAddr;
+  const ok = name.trim().length > 0 && ((minipay && phone.trim().length > 0) || ADDRESS_RE.test(address.trim())) && !badAddr;
   const save = () => {
     const c: Contact = { id: newId(), name: name.trim(), tag: tag.trim(), phone: phone.trim(), cur, address: ADDRESS_RE.test(address.trim()) ? address.trim() : null };
     saveContact(c);
@@ -141,17 +149,19 @@ export function SendAdd() {
   return (
     <Frame primary={ok ? { label: t.saveContact, onClick: save } : { label: t.saveContact, kind: "off" }}>
       <div className="mp-pad" style={{ paddingTop: 4 }}>
-        <label className="mp-field">
-          <span>{t.phoneLbl}</span>
-          <input className={`mp-input mono ${fromPicker ? "ok" : ""}`} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+54 9 11 …" />
-          {fromPicker ? (
-            <span className="mp-save" style={{ fontSize: 14, fontWeight: 700 }}>
-              ✓ {t.lookupOk}
-            </span>
-          ) : phone.trim() && !address ? (
-            <span className="mp-meta">{t.lookupNo}</span>
-          ) : null}
-        </label>
+        {minipay ? (
+          <label className="mp-field">
+            <span>{t.phoneLbl}</span>
+            <input className={`mp-input mono ${fromPicker ? "ok" : ""}`} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+54 9 11 …" />
+            {fromPicker ? (
+              <span className="mp-save" style={{ fontSize: 14, fontWeight: 700 }}>
+                ✓ {t.lookupOk}
+              </span>
+            ) : phone.trim() && !address ? (
+              <span className="mp-meta">{t.lookupNo}</span>
+            ) : null}
+          </label>
+        ) : null}
         <label className="mp-field">
           <span>{t.nameLbl}</span>
           <input className="mp-input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -170,9 +180,11 @@ export function SendAdd() {
             ))}
           </div>
         </div>
-        <button type="button" className="mp-link inline" style={{ alignSelf: "flex-start" }} onClick={() => void pick()}>
-          {t.fromPhone}
-        </button>
+        {minipay ? (
+          <button type="button" className="mp-link inline" style={{ alignSelf: "flex-start" }} onClick={() => void pick()}>
+            {t.fromPhone}
+          </button>
+        ) : null}
         <div className="mp-soft mp-small">{t.addNote}</div>
         <button type="button" className="mp-link muted inline" style={{ alignSelf: "flex-start" }} onClick={() => setDetails(!details)} aria-expanded={details}>
           {details ? t.hideDetails : t.showDetails}
@@ -193,13 +205,13 @@ export function SendAdd() {
 
 
 export function SendAmount() {
-  const { t, lang, contacts, send, setSend, bal, prices, requestSendQuote } = useApp();
+  const { t, lang, contacts, send, setSend, bal, prices, requestSendQuote, wallet } = useApp();
   const [picking, setPicking] = useState(false);
   const c = send.recipient ?? contacts.find((x) => x.id === send.contactId);
   if (!c) return <SendList />;
   const paySym = send.from ?? SYM_OF[send.pay];
   const have = balanceOf(bal.data, paySym);
-  const over = bal.data !== null && isPositive(send.amount) && parseHuman(send.amount, DECIMALS[paySym]) > spendableBalance(bal.data, paySym);
+  const over = bal.data !== null && isPositive(send.amount) && parseHuman(send.amount, DECIMALS[paySym]) > spendableBalance(bal.data, paySym, wallet.gas);
   const pf = prices[send.pay];
   const est = send.pay === c.cur ? (isPositive(send.amount) ? parseHuman(send.amount, 18) : null) : pf && isPositive(send.amount) ? usdToCur((parseHuman(send.amount, 18) * pf) / 10n ** 18n, c.cur, prices) : null;
   const primary = !isPositive(send.amount) || over ? { label: over ? t.insufficient : t.reviewSend, kind: "off" as const } : send.busy ? { label: t.searching, kind: "busy" as const } : { label: t.reviewSend, onClick: requestSendQuote };

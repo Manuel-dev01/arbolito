@@ -43,7 +43,7 @@ export function Welcome() {
 export const ADD_CASH_URL = "https://link.minipay.xyz/add_cash?tokens=USDT,USDC,USDM";
 
 export function AddMoney() {
-  const { t, go, openLink, toast, mock, store, account } = useApp();
+  const { t, go, addDollars, store, account } = useApp();
   const later = () => go(store.onboarded(account) ? "home" : "done-ob");
   return (
     <Frame secondary={{ label: t.later, onClick: later }}>
@@ -53,10 +53,7 @@ export function AddMoney() {
         <button
           type="button"
           className="mp-option"
-          onClick={() => {
-            toast(t.toastMP);
-            if (!mock) openLink(ADD_CASH_URL);
-          }}
+          onClick={addDollars}
         >
           <div className="mp-between" style={{ width: "100%" }}>
             <Badge cur="USD" />

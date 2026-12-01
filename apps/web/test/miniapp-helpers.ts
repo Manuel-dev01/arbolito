@@ -211,6 +211,8 @@ export interface FakeTx {
 export class FakeChain {
   block = BLOCK;
   balances = new Map<string, bigint>(); // `${token}:${owner}` lowercased
+  /** Native CELO per owner (lowercased): what a wallet outside MiniPay pays network fees with. */
+  celo = new Map<string, bigint>();
   allowances = new Map<string, bigint>(); // `${token}:${owner}:${spender}`
   txs = new Map<string, FakeTx>();
   /** Answers for guard reads: functionName → (args) => result. */
@@ -231,6 +233,9 @@ export class FakeChain {
       },
       async getChainId() {
         return 42220;
+      },
+      async getBalance({ address }: { address: Address }) {
+        return self.celo.get(address.toLowerCase()) ?? 0n;
       },
       async readContract(p: { address: Address; functionName: string; args?: readonly unknown[] }) {
         const args = p.args ?? [];

@@ -29,6 +29,7 @@ import { fill, type MiniDict } from "../../../i18n/miniapp";
 import { Frame, useApp, useNow } from "../context";
 import { Badge, CountdownBar, CountdownText, NoMoneyMoved, ReceiptBadge, Sheet, Spinner } from "../ui";
 import { useReceipt } from "../useReceipts";
+import { txLink } from "../../../lib/miniapp/client/wallet";
 import { receiptRef } from "../../../lib/miniapp/client/format";
 
 
@@ -99,11 +100,11 @@ function estimate(amount: string, from: Cur, to: Cur, prices: Partial<Record<Cur
 }
 
 export function ChangeScreen() {
-  const { t, lang, ch, setCh, bal, prices, requestQuote, openLink } = useApp();
+  const { t, lang, ch, setCh, bal, prices, requestQuote, wallet, addDollars } = useApp();
   const from = CUR_OF[ch.from];
   const to = CUR_OF[ch.to];
   const have = balanceOf(bal.data, ch.from);
-  const spendable = spendableBalance(bal.data, ch.from);
+  const spendable = spendableBalance(bal.data, ch.from, wallet.gas);
   const over = bal.data !== null && isPositive(ch.amount) && parseHuman(ch.amount, DECIMALS[ch.from]) > spendable;
   const est = estimate(ch.amount, from, to, prices);
   const rate = estimate("1", from, to, prices);
@@ -138,7 +139,7 @@ export function ChangeScreen() {
             {t.available} {fmtSym(have, ch.from, lang)} · <b className="mp-save">{t.all}</b>
           </button>
           {from === "USD" ? <div className="mp-meta">{t.feeReserveNote}</div> : null}
-          {hasNetworkFees(bal.data) === false ? <div className="mp-banner col" role="status"><span>{t.networkFeeNote}</span><button type="button" className="mp-link" onClick={() => openLink("https://link.minipay.xyz/add_cash?tokens=USDT,USDC,USDM")}>{t.addNetworkFees}</button></div> : null}
+          {hasNetworkFees(bal.data, wallet.gas) === false ? <div className="mp-banner col" role="status"><span>{t.networkFeeNote}</span><button type="button" className="mp-link" onClick={addDollars}>{t.addNetworkFees}</button></div> : null}
         </div>
         <div style={{ display: "flex", justifyContent: "center", margin: "-22px 0", position: "relative", zIndex: 1 }}>
           <button type="button" className="mp-swap" aria-label="⇅" onClick={() => setCh({ from: ch.to, to: ch.from, quote: null })}>
@@ -286,7 +287,7 @@ export function QuoteCardA({ q, quoteAt, now, dim }: { q: Quote; quoteAt: number
 }
 
 export function QuoteScreen() {
-  const { t, lang, screen, ch, go, setSheet, confirmQuote, requestQuote, bal, openLink } = useApp();
+  const { t, lang, screen, ch, go, setSheet, confirmQuote, requestQuote, bal, wallet, addDollars } = useApp();
   const now = useNow();
   const q = ch.quote;
   const expired = screen === "quote-expired" || (q !== null && Date.parse(q.expiresAt) <= now);
@@ -299,7 +300,7 @@ export function QuoteScreen() {
   if (screen === "quote-expired") bar = { children: null, primary: { label: t.refresh, onClick: requestQuote }, secondary: { label: t.cancel, onClick: () => go("change") } };
   else if (changed) bar = { children: null, primary: ch.busy ? { label: t.openingMP, kind: "busy" } : { label: t.confirmNew, onClick: confirmQuote }, secondary: { label: t.cancel, onClick: () => go("change") } };
   else bar = { children: null, note: t.mpNext, primary: ch.busy ? { label: t.openingMP, kind: "busy" } : { label: t.confirmMP, onClick: confirmQuote }, secondary: { label: t.alts, onClick: () => go("alts") } };
-  if (hasNetworkFees(bal.data) === false) bar = { children: null, note: t.networkFeeNote, primary: { label: t.addNetworkFees, onClick: () => openLink("https://link.minipay.xyz/add_cash?tokens=USDT,USDC,USDM") }, secondary: { label: t.backHome, onClick: () => go("home") } };
+  if (hasNetworkFees(bal.data, wallet.gas) === false) bar = { children: null, note: t.networkFeeNote, primary: { label: t.addNetworkFees, onClick: addDollars }, secondary: { label: t.backHome, onClick: () => go("home") } };
   return (
     <Frame note={bar.note} primary={bar.primary} secondary={bar.secondary}>
       <div className="mp-pad" style={{ gap: 14, paddingTop: 4 }}>
@@ -482,11 +483,10 @@ export function Done() {
   );
 }
 
-const minipayReceipt = (hash: string, celebrate = false) => `https://link.minipay.xyz/receipt?tx=${hash}${celebrate ? "&celebrate" : ""}`;
-
-/** MiniPay's own transaction receipt (deeplink), next to our verifiable receipt. */
+/** The wallet's own view of the transaction (MiniPay's receipt, else Celoscan), next to our verifiable receipt. */
 export function MiniPayReceiptLink() {
-  const { t, exec, openLink, mock, toast } = useApp();
+  const { t, exec, openLink, mock, toast, wallet } = useApp();
+  const minipayReceipt = (hash: string, celebrate = false) => txLink(wallet.kind, hash, celebrate);
   const hash = exec.result?.kind === "done" ? exec.result.hashes.at(-1) : undefined;
   if (!hash) return null;
   return (
@@ -505,7 +505,7 @@ export function Failed() {
   if (res?.kind === "failed" && res.converted && !unknown) return <ConvertedNotSent hash={res.converted} />;
   if (unknown)
     return (
-      <Frame primary={lastHash ? { label: t.openActivity, onClick: () => openLink(minipayReceipt(lastHash)) } : { label: t.backHome, onClick: () => go("home") }} secondary={lastHash ? { label: t.backHome, onClick: () => go("home") } : null}>
+      <Frame primary={lastHash ? { label: t.openActivity, onClick: () => openLink(txLink(app.wallet.kind, lastHash)) } : { label: t.backHome, onClick: () => go("home") }} secondary={lastHash ? { label: t.backHome, onClick: () => go("home") } : null}>
         <div className="mp-center" style={{ gap: 16 }}>
           <div className="mp-circle warn">?</div>
           <h1 className="mp-h1">{t.unknownT}</h1>
@@ -533,7 +533,7 @@ function ConvertedNotSent({ hash }: { hash: string }) {
   const app = useApp();
   const { t, exec, go, openLink, mock, toast } = app;
   return (
-    <Frame primary={{ label: t.backHome, onClick: () => go("home") }} secondary={{ label: t.seeInMP, onClick: () => (mock ? toast(t.toastMP) : openLink(minipayReceipt(hash))) }}>
+    <Frame primary={{ label: t.backHome, onClick: () => go("home") }} secondary={{ label: t.seeInMP, onClick: () => (mock ? toast(t.toastMP) : openLink(txLink(app.wallet.kind, hash))) }}>
       <div className="mp-center" style={{ gap: 16 }}>
         <div className="mp-circle warn">!</div>
         <h1 className="mp-h1">{t.convNotSentT}</h1>
