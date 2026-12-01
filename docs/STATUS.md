@@ -63,6 +63,23 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-01: connect a wallet outside MiniPay (built, not pushed)
+- **Why:** a payee's phone number was unlinked from the MiniPay wallet they had exported. Anyone holding a key outside MiniPay could not use Arbolito, so pay several people, paydays and *Pay for me* were out of their reach.
+- **Built (`4e75b3e`):**
+  - **Entry screen:** outside MiniPay, it lists the browser's wallets (EIP-6963, then `window.ethereum`) with a Connect button each. With no wallet, it shows MetaMask's app link on phones.
+  - **Connecting:** it asks for the account, then switches the wallet to Celo, adding the network if the wallet doesn't know it. It refuses smart-contract accounts; EIP-7702 delegations are fine. A return visit reconnects without a popup, and Settings has Disconnect.
+  - **Fees:** paid in CELO. No fee currency is sent, and Celo is checked before every send and typed signature. The server requires 0.1 CELO instead of the US$ 0.05 dollar buffer, and `/balances` adds `celoWei`.
+  - **Copy:** the text names the connected wallet. Add Cash, Withdraw, the contacts picker and activity get their own words: copy my address, Celoscan links, contacts by address. The chat is told the wallet's name.
+  - **Demo:** `/app?mock=1&wallet=metamask`.
+- **Checked:**
+  - `pnpm test:unit` passes (708), including 18 new tests in `apps/web/test/miniapp-wallets.test.ts`: discovery, connect, chain switch and refusal, contract accounts, CELO fees on the client and the server, and the copy in three languages. Typecheck and web build pass.
+  - Headless Chrome on the local production build, with a fake MetaMask that cannot sign or send:
+    - The wallet is listed and connects. It switches to Celo and lands in the app.
+    - A reload reconnects without a popup.
+    - A refusal and a contract account are both explained.
+    - Nine demo screens in en, es and pt show no MiniPay wording and no horizontal overflow, while the MiniPay demo keeps its words.
+- **Not yet:** no transaction from a real non-MiniPay wallet. The first one should be small, from a wallet holding a little CELO.
+
 ### 2026-11-30: the agent pays on its own (ArbolitoPayGuard), payouts from the chat, Textile preference (live)
 - **Shipped:** pushed `9501030..6f7f1e4` (Vercel and arbolito-bot deployed). ArbolitoPayGuard deployed on mainnet at `0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4` (tx `0xa6b0439e8705fb70ed08de3518f785801ba9327493eca0c620f3f59d83daabee`, gas paid in USD₮, ≈ US$ 0.03); reactor and tokens read back. `PAY_GUARD_ADDRESS` on Vercel (redeployed) and arbolito-bot, `AGENT_PAYOUTS=live` on arbolito-bot; the bot logs `[agent-pay] on`, up to US$ 5 a payment. `GET /api/miniapp/payguard` reads the guard in production.
 - **Not yet:** no agent payout has run. The first one tests whether Textile FX accepts a contract taker (EIP-1271 and proof of funds) on its live API.

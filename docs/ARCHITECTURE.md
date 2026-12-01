@@ -97,7 +97,7 @@ The **user's own wallet** (MiniPay) signs every conversion and send. The only th
 
 | Wallet | Address | Key lives | May do |
 |---|---|---|---|
-| **The user's MiniPay wallet** | (theirs) | MiniPay | Everything for itself: sign conversions, sends, guard setup, rules, ratings |
+| **The user's wallet** | (theirs) | MiniPay, or another wallet in the browser (MetaMask, Rabby…) connected with a button | Everything for itself: sign conversions, sends, guard setup, rules, ratings. It must be an account that signs with its own key (EOA, or EIP-7702), because Textile checks the taker's signature that way |
 | **Agent / ops** (ERC-8004 #9976 owner) | `0x7e03…6c3c` | `.env` locally; on Railway as `BUY_PAYER_PRIVATE_KEY` | Owns the identity and contracts; receives x402 payments (`payTo`); pays buy and outside agents; rates outside agents |
 | **Rules operator** | `0xeA71…36b4` | Railway (`ARBOLITO_OPERATOR_PRIVATE_KEY`) | Only `swapFor`/`sendFor` on ArbolitoGuard, for accounts that named it operator, within their limits. Holds gas only |
 | **Anchor** | `0x89dC…7CA4` | Vercel (`ANCHOR_PRIVATE_KEY`) | Only anchors receipt hashes on ArbolitoReceipts. Holds gas only |
@@ -134,6 +134,7 @@ sequenceDiagram
 - Wallets: the user's (swap), the anchor wallet (anchor).
 - Fiat inputs also require at least US$ 0.05 in a supported dollar fee currency; the balance check includes USDm and the UI opens MiniPay Add Cash when needed.
 - Dollar inputs leave US$ 0.05 in the wallet for upfront MiniPay gas; both the amount picker and prepare enforce this buffer.
+- A wallet outside MiniPay (`apps/web/src/lib/miniapp/client/wallet.ts`: EIP-6963 discovery, `connectInjected`, `createInjectedWallet`) pays gas in CELO. It sends no fee currency, and Celo is checked before every send and typed signature. The client marks prepare, send and chat with `gas: "celo"`, and the server then requires 0.1 CELO instead of the dollar buffer. All of the dollars are spendable.
 - Two-leg routes involving Textile require separate conversions through dollars. When such a route beats the atomic fallback by more than 1%, the UI offers the first conversion explicitly; the second needs a fresh quote and approval, and its rate is not locked. Quotes paying less than half the independent reference are refused as unhealthy liquidity, including when another venue times out.
 - Preview transport failures return an upstream error rather than claiming that no market exists.
 - Guarantees:

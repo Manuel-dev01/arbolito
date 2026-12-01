@@ -17,7 +17,7 @@ Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile F
 |---|---|
 | Demo video | [4-minute walkthrough on YouTube](https://youtu.be/lB6YraoRJ7g) (edition 1; the edition-2 video is coming) |
 | Website | [arbolito-livid.vercel.app](https://arbolito-livid.vercel.app) |
-| Mini App | Built for MiniPay (Discover listing pending). Open `https://arbolito-livid.vercel.app/app` in MiniPay, or try the demo at [`/app?mock=1`](https://arbolito-livid.vercel.app/app?mock=1) |
+| Mini App | Built for MiniPay (Discover listing pending), and it also connects MetaMask, Rabby or any Celo wallet in a browser. Open `https://arbolito-livid.vercel.app/app` in MiniPay or in your wallet's browser, or try the demo at [`/app?mock=1`](https://arbolito-livid.vercel.app/app?mock=1) |
 | Telegram | [@arbolitoo_bot](https://t.me/arbolitoo_bot) (open to everyone) |
 | The agent | [/agent](https://arbolito-livid.vercel.app/agent): what it charges, pays and settles, each row a Celo transaction |
 | Public metrics | [/metrics](https://arbolito-livid.vercel.app/metrics): [edition 2](https://arbolito-livid.vercel.app/metrics#edition-2), then all conversions, receipts and volume, each linked to its transactions |
@@ -72,6 +72,7 @@ The last commit before edition 2 was [`9f753b7`](https://github.com/Manuel-dev01
 | **Self-trade guard** | [`50319bd`](https://github.com/Manuel-dev01/arbolito/commit/50319bd) | Our own wallets never take a fill from our own desk |
 | **The agent pays on its own** | [`e418dac`](https://github.com/Manuel-dev01/arbolito/commit/e418dac), [`8151bdc`](https://github.com/Manuel-dev01/arbolito/commit/8151bdc), [`8d9f8cf`](https://github.com/Manuel-dev01/arbolito/commit/8d9f8cf), [`b79ca22`](https://github.com/Manuel-dev01/arbolito/commit/b79ca22), [`903ce43`](https://github.com/Manuel-dev01/arbolito/commit/903ce43) | ArbolitoPayGuard, a new contract: the guard is the Textile FX taker, so the agent can fill a firm quote and pay the payee without the payer signing each payment. The payer sets every limit onchain first (per payment, per day, saved payees, a minimum rate per currency). See [What the agent does on its own](#what-the-agent-does-on-its-own) |
 | **The chat builds the payout** | [`fed4199`](https://github.com/Manuel-dev01/arbolito/commit/fed4199) | "Pay Ada ₦5,000 and Chinedu 10 dollars" becomes a payout card with each price and route; *Review payments* opens the batch with the amounts filled in |
+| **Any wallet, not only MiniPay** | [`4e75b3e`](https://github.com/Manuel-dev01/arbolito/commit/4e75b3e) | Outside MiniPay, the app lists the browser's wallets (MetaMask, Rabby…) and connects with a button. It moves the wallet to Celo and refuses smart-contract accounts, because Textile verifies the taker's own signature. Network fees are paid in CELO. Pay several people, paydays and *Pay for me* work the same |
 | **Payments prefer Textile** | [`cc89b1e`](https://github.com/Manuel-dev01/arbolito/commit/cc89b1e) | A payment to a person takes Textile FX when it is within 0.10% of the best route |
 | **Edition-2 tag and metrics** | [`470c09a`](https://github.com/Manuel-dev01/arbolito/commit/470c09a), [`81cf3c6`](https://github.com/Manuel-dev01/arbolito/commit/81cf3c6) | Both codes on user and agent transactions; a view that counts only tagged Textile taker conversions in the track's corridors |
 
@@ -126,7 +127,7 @@ From edition 1: the Mini App and Telegram bot, single sends, anchored receipts, 
    - Change US$ 100 to pesos: you see the best route, the official rate and Western Union side by side.
    - Confirm it, then open the receipt.
    - Demo mode moves no money.
-2. **The real thing.** In MiniPay, open `https://arbolito-livid.vercel.app/app` (it connects by itself), or message [@arbolitoo_bot](https://t.me/arbolitoo_bot) *"cuántos pesos me dan por 10 dólares"*.
+2. **The real thing.** In MiniPay, open `https://arbolito-livid.vercel.app/app` (it connects by itself). In a browser with MetaMask or Rabby, open the same link and press *Connect* (network fees are paid in CELO). Or message [@arbolitoo_bot](https://t.me/arbolitoo_bot) *"cuántos pesos me dan por 10 dólares"*.
 3. **A real receipt.** Open any receipt from [/metrics](https://arbolito-livid.vercel.app/metrics#receipts). The page recomputes its hash in your browser and checks it against Celo: anchored, executed, and delivered exactly what it says. Expect a green "Verified".
 4. **The attribution tag.** On that receipt, open the execution transaction on Celoscan → *Input Data*. The calldata ends with the ERC-8021 suffix: `celo_0acfe36b6ea3,celo_e054d92430a5` since 23 November 2026, `celo_e054d92430a5` before.
 5. **The agent.** Open [/agent](https://arbolito-livid.vercel.app/agent): x402 sales, payments to buy and other agents (with their ERC-8004 ratings), and automatic rule runs, each with its transaction.
