@@ -63,7 +63,7 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
-### 2026-12-01: connect a wallet outside MiniPay (built, not pushed)
+### 2026-12-01: connect a wallet outside MiniPay (live 2 Dec)
 - **Why:** a payee's phone number was unlinked from the MiniPay wallet they had exported. Anyone holding a key outside MiniPay could not use Arbolito, so pay several people, paydays and *Pay for me* were out of their reach.
 - **Built (`4e75b3e`):**
   - **Entry screen:** outside MiniPay, it lists the browser's wallets (EIP-6963, then `window.ethereum`) with a Connect button each. With no wallet, it shows MetaMask's app link on phones.
@@ -78,6 +78,7 @@ Update at the end of every work block: what shipped, what's blocked, what's next
     - A reload reconnects without a popup.
     - A refusal and a contract account are both explained.
     - Nine demo screens in en, es and pt show no MiniPay wording and no horizontal overflow, while the MiniPay demo keeps its words.
+- **Live (2 Dec):** pushed `ad253d5..27a1e5d`; Vercel and the bot deployed. The same headless walk passes on `arbolito-livid.vercel.app` (35 checks, no console errors).
 - **Not yet:** no transaction from a real non-MiniPay wallet. The first one should be small, from a wallet holding a little CELO.
 
 ### 2026-11-30: the agent pays on its own (ArbolitoPayGuard), payouts from the chat, Textile preference (live)
