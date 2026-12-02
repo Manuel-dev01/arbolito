@@ -1,4 +1,4 @@
-# Arbolito Telegram bot (apps/agent). Built by Railway via railway.json.
+# Arbolito Telegram bot (apps/agent). Railway's arbolito-bot service builds this file (Dockerfile path set on the service).
 FROM node:22-slim
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NODE_ENV=production
 RUN npm install -g pnpm@11.1.2 && apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
