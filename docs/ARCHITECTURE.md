@@ -188,8 +188,13 @@ sequenceDiagram
     G->>UNI: swap with minOut ≥ TWAP floor
   end
   RR->>DB: finishRun(status, tx hashes)
-  RR-->>RR: Telegram notice: what ran and why
+  RR->>RR: POST /agent/rule-receipt (each swap, and the send that paid the contact)
+  RR-->>RR: Telegram notice: what ran and why, with the receipt
 ```
+
+- **A monthly send tries Textile FX first.** When the payer turned on *Pay for me* (ArbolitoPayGuard, below) with this contact as a payee and a minimum rate for the currency, the runner pays it the way a payday is paid: a payee-bound quote, then stage, Textile fill with the guard as taker, and receipt. It falls back to the Uniswap path through ArbolitoGuard v2 when any of that is missing, when Textile isn't within 0.10% of the best route, or when the Textile payment didn't happen (its staged dollars go back first). An unconfirmed Textile fill stops the rule; the Uniswap path never runs after it.
+- **Every rule run has a receipt.** `POST /agent/rule-receipt` (`apps/web/src/lib/miniapp/server/rule-receipt.ts`) registers a guard swap from what the chain shows: the operator's tagged transactions to the guard, and the guard's own `Swapped` and `Sent` events. A monthly send's receipt names the contact; a split or guardian move is a conversion to the account. They show on `/r`, `/metrics` and `/agent` like any payment.
+- **One operator transaction at a time.** The rules runner and *Pay for me* share the operator key, so their sends go through one in-process queue (`apps/agent/src/operator-lock.ts`) and can't collide on a nonce.
 
 - An unconfirmed broadcast stops the rule until a human checks it.
 - A failure before broadcast skips the run.
@@ -290,7 +295,7 @@ A tampered bundle or a foreign emitter fails. A superseded bundle stays listed, 
 ## 6. Safety model
 
 - **The user signs.** Conversions and sends are signed in the user's own MiniPay wallet. The chat agent has no tool that moves money.
-- **Bounded autonomy.** Rule runs go only through ArbolitoGuard v2, which enforces onchain:
+- **Bounded autonomy.** Rule runs go only through ArbolitoGuard v2 (or ArbolitoPayGuard, for a monthly send paid on Textile FX, within the limits the payer set there), which enforces onchain:
   - the account's per-token, per-operation and daily limits
   - its allowed contacts
   - a TWAP price floor

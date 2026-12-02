@@ -63,6 +63,18 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-02: monthly sends on Textile FX first; receipts for every rule run (built, not pushed)
+- **Why:** the 1 Dec monthly send to Joseph (3 USDT → 5,217.70 wARS, [swap](https://celoscan.io/tx/0x485fe799e7f6b29f071119bfdc0927d5470eaac3782d8228b4fde0252508733a), [send](https://celoscan.io/tx/0x39e14e54cc4965d054879c8ddc5de1a277e5d4d89008e59b600144e843e11797)) was real, tagged and run by the agent. It went through Uniswap, though, and left no receipt, so no edition-2 count, /metrics or /agent could see it.
+- **Built (`4e9da21`):**
+  - **Textile first:** a monthly send that changes currency pays through ArbolitoPayGuard on Textile FX when the payer's *Pay for me* covers that contact, with a minimum rate for the currency. Otherwise, or when Textile isn't within 0.10% of the best route, it uses Uniswap through ArbolitoGuard as before. An unconfirmed Textile fill stops the rule. A paused account is paid on neither.
+  - **Receipts:** `POST /api/miniapp/agent/rule-receipt` registers each guard swap, and the send that paid the contact, from the operator's tagged transactions and the guard's `Swapped`/`Sent` events. Sends, splits and guardian moves all get one; the Telegram notice links it.
+  - **One operator transaction at a time:** the rules runner and *Pay for me* now share one queue, so they can't collide on a nonce.
+- **Checked:**
+  - `pnpm test:unit` passes (731), with new tests for the endpoint, the runner's Textile branch, the bot's Textile sender and the queue. Typecheck and web build pass.
+  - Fork test (`runner.fork.test.ts`) passes on an anvil fork of mainnet against the deployed guard, and checks the receipt hook. One older assertion now expects the stop reason in the rule's language.
+  - Read-only against mainnet: the endpoint builds Joseph's 1 Dec receipt from the real transactions (in-memory store, nothing written or anchored).
+- **Not yet:** no monthly send has paid on Textile; it needs a payer whose *Pay for me* lists the contact. Joseph's 1 Dec run can be backfilled through the endpoint after the push (it anchors one receipt; taker is a team wallet, so it doesn't count for edition 2).
+
 ### 2026-12-01: connect a wallet outside MiniPay (live 2 Dec)
 - **Why:** a payee's phone number was unlinked from the MiniPay wallet they had exported. Anyone holding a key outside MiniPay could not use Arbolito, so pay several people, paydays and *Pay for me* were out of their reach.
 - **Built (`4e75b3e`):**
