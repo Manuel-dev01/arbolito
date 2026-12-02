@@ -63,7 +63,7 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
-### 2026-12-02: monthly sends on Textile FX first; receipts for every rule run (built, not pushed)
+### 2026-12-02: monthly sends on Textile FX first; receipts for every rule run (live)
 - **Why:** the 1 Dec monthly send to Joseph (3 USDT → 5,217.70 wARS, [swap](https://celoscan.io/tx/0x485fe799e7f6b29f071119bfdc0927d5470eaac3782d8228b4fde0252508733a), [send](https://celoscan.io/tx/0x39e14e54cc4965d054879c8ddc5de1a277e5d4d89008e59b600144e843e11797)) was real, tagged and run by the agent. It went through Uniswap, though, and left no receipt, so no edition-2 count, /metrics or /agent could see it.
 - **Built (`4e9da21`):**
   - **Textile first:** a monthly send that changes currency pays through ArbolitoPayGuard on Textile FX when the payer's *Pay for me* covers that contact, with a minimum rate for the currency. Otherwise, or when Textile isn't within 0.10% of the best route, it uses Uniswap through ArbolitoGuard as before. An unconfirmed Textile fill stops the rule. A paused account is paid on neither.
@@ -73,7 +73,8 @@ Update at the end of every work block: what shipped, what's blocked, what's next
   - `pnpm test:unit` passes (731), with new tests for the endpoint, the runner's Textile branch, the bot's Textile sender and the queue. Typecheck and web build pass.
   - Fork test (`runner.fork.test.ts`) passes on an anvil fork of mainnet against the deployed guard, and checks the receipt hook. One older assertion now expects the stop reason in the rule's language.
   - Read-only against mainnet: the endpoint builds Joseph's 1 Dec receipt from the real transactions (in-memory store, nothing written or anchored).
-- **Not yet:** no monthly send has paid on Textile; it needs a payer whose *Pay for me* lists the contact. Joseph's 1 Dec run can be backfilled through the endpoint after the push (it anchors one receipt; taker is a team wallet, so it doesn't count for edition 2).
+- **Live:** pushed `3eb4123..9ea66df`; Vercel and the bot deployed (the bot logs "monthly sends try Textile FX first"). Joseph's 1 Dec run backfilled through the endpoint: [receipt](https://arbolito-livid.vercel.app/r/85b6f7d2-e58b-41cd-9076-ab124a3a3fdd), verified and anchored ([anchor](https://celoscan.io/tx/0x937d369192f60919b89616c2216fc3adcd58602957a8e162f14d4c8f7643ee41)): 3 USDT → 5,217.70 wARS, +5.72% vs official. The taker is a team wallet, so it doesn't count for edition 2.
+- **Not yet:** no monthly send has paid on Textile; it needs a payer whose *Pay for me* lists the contact.
 
 ### 2026-12-01: connect a wallet outside MiniPay (live 2 Dec)
 - **Why:** a payee's phone number was unlinked from the MiniPay wallet they had exported. Anyone holding a key outside MiniPay could not use Arbolito, so pay several people, paydays and *Pay for me* were out of their reach.

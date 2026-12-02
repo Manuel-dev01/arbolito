@@ -27,7 +27,7 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 | “Pay for me”: the agent pays a ready payday itself on Textile FX through ArbolitoPayGuard (the guard is the taker), within the payer's onchain limits | 🟡 live: guard [deployed](https://celoscan.io/address/0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4) 30 Nov, agent payouts on in the bot; no agent payout yet |
 | The chat drafts a payout (“pay Ada ₦5,000 and Chinedu 10 dollars”) and opens the batch review | ✅ live (30 Nov) |
 | Payments to people prefer Textile FX within 0.10% of the best route | ✅ live (30 Nov) |
-| Monthly sends the agent runs try Textile FX first (through ArbolitoPayGuard when *Pay for me* covers the contact), Uniswap otherwise; every rule run writes a receipt naming the payee | 🟡 built 2 Dec (`4e9da21`); push needs the founder's yes |
+| Monthly sends the agent runs try Textile FX first (through ArbolitoPayGuard when *Pay for me* covers the contact), Uniswap otherwise; every rule run writes a receipt naming the payee | ✅ live (2 Dec, `4e9da21`); first rule receipt backfilled ([Joseph, 1 Dec](https://arbolito-livid.vercel.app/r/85b6f7d2-e58b-41cd-9076-ab124a3a3fdd)); no send paid on Textile yet |
 | Wallets outside MiniPay: MetaMask, Rabby or any Celo wallet connects with a button (switches to Celo, refuses contract accounts, fees in CELO) | ✅ live (2 Dec); connect checked on production, first real transaction from such a wallet still to come |
 | Named users: one in Nigeria, one in LatAm, with consent | 👤 |
 | AskBots: offline default tests; public agent endpoint list; explicit build-from-20-Nov README note | ✅ live (`9501030`). Crawler 403 needs the founder's Firewall logs |
