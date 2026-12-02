@@ -67,6 +67,7 @@ describe("rules runner through the deployed guard", () => {
   const ledger = new MemoryLedger();
   const store = new MemStore();
   const notes: string[] = [];
+  const receipts: { account: Address; swapTx: Hex; deliveryTx?: Hex }[] = [];
   let runner: RulesRunner;
   let clock = new Date("2026-11-01T13:00:05Z");
 
@@ -122,6 +123,7 @@ describe("rules runner through the deployed guard", () => {
       mode: "fork",
       ledger,
       notify: async (_a, text) => void notes.push(text),
+      recordReceipt: async (r) => (receipts.push(r), `https://arbolito.example/r/${receipts.length}`),
       now: () => clock,
       confirmations: 0n,
     });
@@ -139,6 +141,9 @@ describe("rules runner through the deployed guard", () => {
     expect(run.amountOut!).toBeGreaterThan(3n * 1_000n * 10n ** 18n); // ~3 × 1,600 pesos
     expect(store.rules.get(id)!.nextRunAt!.toISOString()).toBe("2026-12-01T13:00:00.000Z");
     expect(notes.at(-1)).toContain("Arbolito hizo tu regla");
+    // One receipt for the run: the swap, and the send that paid the contact.
+    expect(receipts).toEqual([{ account: USER.address.toLowerCase(), swapTx: run.txHashes[0], deliveryTx: run.txHashes[1] }]);
+    expect(notes.at(-1)).toContain("https://arbolito.example/r/1");
 
     // Even forced due again for the same month, it doesn't repeat.
     store.rules.get(id)!.nextRunAt = new Date("2026-11-01T13:00:00Z");
@@ -159,6 +164,7 @@ describe("rules runner through the deployed guard", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ status: "done" });
     expect((await bal(WARS, USER.address)) - wars0).toBe(runs[0]!.amountOut); // 1.5 USDT worth, paid to the account
+    expect(receipts.at(-1)).toEqual({ account: USER.address.toLowerCase(), swapTx: runs[0]!.txHashes[0] }); // a conversion: no send
     await runner.tick();
     expect(store.runs.filter((r) => r.ruleId === id)).toHaveLength(1); // the cursor moved on
   });
@@ -194,7 +200,7 @@ describe("rules runner through the deployed guard", () => {
     await runner.tick();
     const stopped = [...store.rules.values()].filter((r) => r.status === "stopped");
     expect(stopped.length).toBeGreaterThan(0);
-    expect(stopped[0]!.stoppedReason).toContain("permission");
+    expect(stopped[0]!.stoppedReason).toContain("permiso de Arbolito"); // in the rule's language (es)
     expect(await bal(USDT, USER.address)).toBe(usdt0); // nothing moved
   });
 });

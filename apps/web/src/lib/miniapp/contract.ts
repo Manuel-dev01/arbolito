@@ -193,6 +193,8 @@ export const AgentPrepareResponse = z.object({
 });
 /** POST /agent/submit: the fill's hash; the server checks it onchain and registers the receipt. */
 export const AgentSubmitRequest = z.object({ quoteId: z.string().uuid(), account: Address, txHash: Hex });
+/** A rule the agent ran through ArbolitoGuard (v2): its swap, and the send that paid the contact when there was one. */
+export const AgentRuleReceiptRequest = z.object({ account: Address, swapTx: Hex, deliveryTx: Hex.optional() });
 
 /** GET /payguard?account=: the payer's "pay for me" limits, read from the guard. */
 export const PayGuardStatus = z.object({

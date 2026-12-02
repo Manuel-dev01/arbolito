@@ -94,8 +94,11 @@ export const AgentPrepareResponse = z.object({
   expiresAt: z.string(),
 });
 export const AgentSubmitRequest = z.object({ quoteId: z.string().uuid(), account: Address, txHash: Hex });
+/** A rule the agent ran through ArbolitoGuard (v2): its swap, and the send that paid the contact when there was one. */
+export const AgentRuleReceiptRequest = z.object({ account: Address, swapTx: Hex, deliveryTx: Hex.optional() });
 export const SubmitResponse = z.object({ receiptId: z.string().uuid(), status: ReceiptStatus, url: z.string() });
 export type AgentPrepareRequest = z.infer<typeof AgentPrepareRequest>;
 export type AgentPrepareResponse = z.infer<typeof AgentPrepareResponse>;
 export type AgentSubmitRequest = z.infer<typeof AgentSubmitRequest>;
+export type AgentRuleReceiptRequest = z.infer<typeof AgentRuleReceiptRequest>;
 export type SubmitResponse = z.infer<typeof SubmitResponse>;

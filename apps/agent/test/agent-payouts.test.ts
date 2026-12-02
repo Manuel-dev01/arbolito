@@ -59,7 +59,7 @@ describe("the agent pays a payday through ArbolitoPayGuard", () => {
   it("stages, fills through Textile and returns the receipt; nothing left staged", async () => {
     const r = rig();
     const out = await payOne(r.d, ACCOUNT, payee, priced, "en");
-    expect(out).toEqual({ status: "paid", receiptUrl: "https://arbolito.example/r/1", amountOut: 14_500_000_000n });
+    expect(out).toEqual({ status: "paid", receiptUrl: "https://arbolito.example/r/1", amountIn: 10_000_000n, amountOut: 14_500_000_000n, hash: hash(9) });
     expect(r.sends).toEqual(["payguard stage", "payguard fill"]);
     expect(r.d.quote).toHaveBeenCalledWith(expect.objectContaining({ recipient: A, account: ACCOUNT, amount: "10" }));
   });
@@ -130,8 +130,8 @@ describe("a “pay for me” payday", () => {
 
   it("is paid by the agent and closed when everyone was paid", async () => {
     const r = deps(async () => [
-      { status: "paid", receiptUrl: "https://a/r/1", amountOut: 1n },
-      { status: "paid", receiptUrl: "https://a/r/2", amountOut: 1n },
+      { status: "paid", receiptUrl: "https://a/r/1", amountIn: 1n, amountOut: 1n, hash: hash(7) },
+      { status: "paid", receiptUrl: "https://a/r/2", amountIn: 1n, amountOut: 1n, hash: hash(7) },
     ]);
     expect(await runPayday(r.d, rule)).toBe("paid");
     expect(r.log).toEqual(["finish ready", "finish done"]);
@@ -140,7 +140,7 @@ describe("a “pay for me” payday", () => {
   });
 
   it("stays open on the app's home for whoever wasn't paid", async () => {
-    const r = deps(async () => [{ status: "paid", receiptUrl: "https://a/r/1", amountOut: 1n }, { status: "held", why: "the price moved since the payday was checked" }]);
+    const r = deps(async () => [{ status: "paid", receiptUrl: "https://a/r/1", amountIn: 1n, amountOut: 1n, hash: hash(7) }, { status: "held", why: "the price moved since the payday was checked" }]);
     expect(await runPayday(r.d, rule)).toBe("ready");
     expect(r.log).toEqual(["finish ready"]);
     expect(r.said[0]).toContain("Not paid: 1 (the price moved");
@@ -154,6 +154,6 @@ describe("a “pay for me” payday", () => {
   });
 
   it("writes the result in each language", () => {
-    for (const lang of ["es", "pt", "en"] as const) expect(paidText(lang, params, [{ status: "unknown", hash: hash(1) }, { status: "paid", receiptUrl: null, amountOut: 1n }])).toMatch(/1/);
+    for (const lang of ["es", "pt", "en"] as const) expect(paidText(lang, params, [{ status: "unknown", hash: hash(1) }, { status: "paid", receiptUrl: null, amountIn: 1n, amountOut: 1n, hash: hash(7) }])).toMatch(/1/);
   });
 });

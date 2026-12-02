@@ -2,6 +2,11 @@
  * The rules runner: executes active rules through ArbolitoGuard v2 with Arbolito's operator key.
  * Runs inside the long-lived bot service (apps/agent), every 15 minutes.
  *
+ * A monthly send that changes currency tries Textile FX first, through ArbolitoPayGuard, when the
+ * account set up "pay for me" for that contact (`textileSend`); otherwise, or when Textile isn't the
+ * route, it swaps on Uniswap through ArbolitoGuard. Every swap through the guard gets a receipt
+ * (`recordReceipt`), so the agent's own runs show on /r, /metrics and /agent like any payment.
+ *
  * Money safety:
  * - The guard is the hard boundary: it only pays the account itself (swaps) or contacts the
  *   account allowlisted onchain, within the account's per-transaction and daily caps, at no
@@ -107,7 +112,22 @@ export interface RunnerOptions {
    * and every rule failed with "total cost ... exceeds the balance".
    */
   gasFallback?: { minCelo: bigint; feeCurrency: string };
+  /**
+   * Pays a monthly send through Textile FX (ArbolitoPayGuard) instead of Uniswap. "fallback": nothing
+   * moved, use the guard's Uniswap path. Absent: every send uses Uniswap.
+   */
+  textileSend?: (account: Address, p: SendParams, lang: Lang) => Promise<TextileSend>;
+  /** Registers the receipt of a guard swap (and the send that paid the contact). Returns its URL. Best effort. */
+  recordReceipt?: (r: { account: Address; swapTx: Hex; deliveryTx?: Hex }) => Promise<string | null>;
+  /** Runs one operator transaction at a time across everything in the process that signs with the key. */
+  exclusive?: <T>(f: () => Promise<T>) => Promise<T>;
 }
+
+/** What a Textile payment of a monthly send did. Only "fallback" lets the Uniswap path run. */
+export type TextileSend =
+  | { status: "paid"; amountIn: bigint; amountOut: bigint; hash: Hex; receiptUrl: string | null }
+  | { status: "fallback"; why: string }
+  | { status: "unknown"; hash: Hex };
 
 /**
  * At most this many transactions per run: a gas bound, not a money limit. It only bites when the
@@ -176,7 +196,7 @@ function failed(sent: Extract<Sent, { ok: false }>, prior: Hex[] = []): Outcome 
  * done: all of it · limited: part of it, the rest stayed in the account (limits, balance, or a later
  * piece failed) · partial: changed but not sent · failed · skipped: nothing moved.
  */
-type Outcome = { status: "done" | "limited" | "partial" | "failed" | "skipped"; amountIn?: bigint; amountOut?: bigint; txHashes: Hex[]; error?: string; stop?: string; why?: string };
+type Outcome = { status: "done" | "limited" | "partial" | "failed" | "skipped"; amountIn?: bigint; amountOut?: bigint; txHashes: Hex[]; error?: string; stop?: string; why?: string; receipts?: string[] };
 
 const MSG: Record<Lang, { done: string; limited: string; partial: string; skipped: string; failed: string; stopped: string }> = {
   es: { done: "Arbolito hizo tu regla", limited: "Arbolito hizo parte de tu regla, hasta tus límites (el resto quedó en tu cuenta)", partial: "Arbolito cambió pero no pudo enviar (la plata quedó en tu cuenta)", skipped: "Arbolito no pudo hacer tu regla esta vez", failed: "Falló tu regla; no se movió plata", stopped: "Arbolito pausó tu regla" },
@@ -185,6 +205,8 @@ const MSG: Record<Lang, { done: string; limited: string; partial: string; skippe
 };
 
 const usdtText = (micros: bigint) => `US$ ${(Number(micros) / 1e6).toFixed(2)}`;
+
+const TEXTILE_WHY: Record<Lang, string> = { es: "Pagado por Textile FX", pt: "Pago pela Textile FX", en: "Paid through Textile FX" };
 
 export class RulesRunner {
   private busy = false;
@@ -252,12 +274,24 @@ export class RulesRunner {
     // Next month either way: a skipped or failed month is not retried.
     await this.o.store.setNextRun(r.id, nextMonthlyRun(spec.params.dayOfMonth, this.now()));
     if (!run) return; // this month already ran (or is running)
-    const out = await this.executeSend(r.account as Address, spec.params).catch(beforeAnyTx);
+    const lang = (["es", "pt", "en"].includes(r.lang) ? r.lang : "es") as Lang;
+    const out = await this.executeSend(r.account as Address, spec.params, lang).catch(beforeAnyTx);
     await this.finish(r, spec, run.id, out);
   }
 
-  private async executeSend(account: Address, p: SendParams): Promise<Outcome> {
+  private async executeSend(account: Address, p: SendParams, lang: Lang = "es"): Promise<Outcome> {
     const contact = p.contact as Address;
+    if (p.receive !== "USDT" && this.o.textileSend) {
+      if (await this.o.store.isPaused?.(account)) return { status: "skipped", txHashes: [], error: "the account paused Arbolito" };
+      const t = await this.o.textileSend(account, p, lang).catch((e: unknown): TextileSend => ({ status: "fallback", why: (e as Error).message }));
+      if (t.status === "paid") {
+        return { status: "done", amountIn: t.amountIn, amountOut: t.amountOut, txHashes: [t.hash], receipts: t.receiptUrl ? [t.receiptUrl] : [], why: TEXTILE_WHY[lang] };
+      }
+      if (t.status === "unknown") {
+        return { status: "failed", txHashes: [t.hash], error: "the Textile payment wasn't confirmed", stop: `unconfirmed Textile payment ${t.hash}; check it before turning the rule back on` };
+      }
+      this.log(`send for ${account}: Textile FX not used (${t.why}); Uniswap through the guard`);
+    }
     const plan = await this.preflight(account, BigInt(p.amountUsdt), contact);
     if (!isPlan(plan)) return plan;
     return this.inChunks(plan, async (amount) => {
@@ -269,7 +303,7 @@ export class RulesRunner {
       if (swap.status !== "done") return swap;
       const token = TOKENS[p.receive].address as Address;
       const sent = await this.send(encodeGuardV2SendFor(account, token, contact, swap.amountOut!), amount, `rule send ${p.receive} to ${contact}`);
-      if (sent.ok) return { status: "done", amountOut: swap.amountOut, txHashes: [...swap.txHashes, sent.hash] };
+      if (sent.ok) return { status: "done", amountOut: swap.amountOut, txHashes: [...swap.txHashes, sent.hash], receipts: await this.receipt(account, swap.txHashes[0]!, sent.hash) };
       // The swap landed but the payment didn't: the converted funds are in the account's own wallet.
       return { ...failed(sent, swap.txHashes), status: "partial", amountOut: swap.amountOut };
     });
@@ -282,20 +316,23 @@ export class RulesRunner {
    */
   private async inChunks(plan: Plan, step: (amount: bigint) => Promise<Outcome>): Promise<Outcome> {
     const hashes: Hex[] = [];
+    const receipts: string[] = [];
     let done = 0n;
     let out = 0n;
     while (done < plan.total) {
       const amount = plan.total - done < plan.chunk ? plan.total - done : plan.chunk;
       const r = await step(amount);
       hashes.push(...r.txHashes);
+      receipts.push(...(r.receipts ?? []));
       if (r.status !== "done") {
-        if (done === 0n) return { ...r, txHashes: hashes };
+        if (done === 0n) return { ...r, txHashes: hashes, receipts };
         const partial = r.status === "partial";
         return {
           status: partial ? "partial" : "limited",
           amountIn: done,
           amountOut: out + (partial ? (r.amountOut ?? 0n) : 0n),
           txHashes: hashes,
+          receipts,
           error: `${plan.fmt(done)} of ${plan.fmt(plan.want)} done, then: ${r.error ?? r.status}`,
           ...(r.stop ? { stop: r.stop } : {}),
         };
@@ -303,8 +340,8 @@ export class RulesRunner {
       done += amount;
       out += r.amountOut ?? 0n;
     }
-    if (done < plan.want) return { status: "limited", amountIn: done, amountOut: out, txHashes: hashes, error: `${plan.fmt(done)} of ${plan.fmt(plan.want)}, capped by ${plan.limitedBy}` };
-    return { status: "done", amountIn: done, amountOut: out, txHashes: hashes };
+    if (done < plan.want) return { status: "limited", amountIn: done, amountOut: out, txHashes: hashes, receipts, error: `${plan.fmt(done)} of ${plan.fmt(plan.want)}, capped by ${plan.limitedBy}` };
+    return { status: "done", amountIn: done, amountOut: out, txHashes: hashes, receipts };
   }
 
   // ── splits ──────────────────────────────────────────────────────────────
@@ -330,7 +367,7 @@ export class RulesRunner {
         const run = await this.o.store.claimRun(r.id, splitTrigger(l.transactionHash!, l.logIndex!), amountIn);
         if (!run) continue;
         const out = await this.preflight(account, amountIn)
-          .then((plan) => (isPlan(plan) ? this.inChunks(plan, (amount) => this.swap(account, spec.params.to, amount)) : plan))
+          .then((plan) => (isPlan(plan) ? this.inChunks(plan, (amount) => this.swap(account, spec.params.to, amount).then((o) => this.withReceipt(account, o))) : plan))
           .catch(beforeAnyTx);
         await this.finish(r, spec, run.id, out, value);
       }
@@ -366,7 +403,7 @@ export class RulesRunner {
     if (!run) return; // this direction already ran today
     const [from, to] = d.action === "protect" ? [token, USDT] : [USDT, token];
     const out = await this.preflight(account, d.amountIn, undefined, from)
-      .then((plan) => (isPlan(plan) ? this.inChunks(plan, (amount) => this.swapPair(account, from, to, amount, (d.usdMicros * amount) / d.amountIn)) : plan))
+      .then((plan) => (isPlan(plan) ? this.inChunks(plan, (amount) => this.swapPair(account, from, to, amount, (d.usdMicros * amount) / d.amountIn).then((o) => this.withReceipt(account, o))) : plan))
       .catch(beforeAnyTx);
     const verb = d.action === "protect" ? `moved ${p.sym} to dollars` : `moved dollars back to ${p.sym}`;
     await this.finish(r, spec, run.id, { ...out, why: `${verb}: ${d.reason}` });
@@ -420,6 +457,24 @@ export class RulesRunner {
     return { want, total, chunk, limitedBy, fmt };
   }
 
+  /** The receipt of a guard swap (and the send that paid the contact). Never throws; [] when none. */
+  private async receipt(account: Address, swapTx: Hex, deliveryTx?: Hex): Promise<string[]> {
+    if (!this.o.recordReceipt) return [];
+    try {
+      const url = await this.o.recordReceipt({ account, swapTx, ...(deliveryTx ? { deliveryTx } : {}) });
+      return url ? [url] : [];
+    } catch (e) {
+      this.log(`receipt for ${swapTx}: ${(e as Error).message}`);
+      return [];
+    }
+  }
+
+  /** A swap that paid the account itself (split, guardian) gets its receipt. */
+  private async withReceipt(account: Address, o: Outcome): Promise<Outcome> {
+    if (o.status !== "done" || !o.txHashes[0]) return o;
+    return { ...o, receipts: await this.receipt(account, o.txHashes[0]) };
+  }
+
   private swap(account: Address, to: RuleSym, amountIn: bigint): Promise<Outcome> {
     return this.swapPair(account, USDT, TOKENS[to].address as Address, amountIn, amountIn);
   }
@@ -453,7 +508,8 @@ export class RulesRunner {
       const block = await this.o.publicClient.getBlock();
       const tip = await this.o.publicClient.estimateMaxPriorityFeePerGas();
       const base = block.baseFeePerGas ?? (await this.o.publicClient.getGasPrice());
-      const res = await sendGuarded({
+      const run = this.o.exclusive ?? (<T>(f: () => Promise<T>) => f());
+      const res = await run(() => sendGuarded({
         mode: this.o.mode,
         live: this.o.mode === "live",
         publicClient: this.o.publicClient,
@@ -467,7 +523,7 @@ export class RulesRunner {
         // A 1.25x base-fee cap keeps the operator's small CELO float enough for each send. Fees in
         // another token are priced in that token, so viem estimates those.
         ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }),
-      });
+      }));
       return { ok: true, hash: res.hash, receipt: res.receipt };
     } catch (e) {
       const err = e as Error & { shortMessage?: string };
@@ -494,6 +550,7 @@ export class RulesRunner {
     if (out.why) lines.push(out.why);
     if (incoming !== undefined) lines.push(`(${usd(incoming, lang)} ${lang === "en" ? "arrived" : lang === "pt" ? "chegaram" : "llegaron"})`);
     if (out.error) lines.push(out.error === "Arbolito's permission expired or was revoked" ? permissionStopped(lang) : out.error);
+    for (const u of out.receipts ?? []) lines.push(u);
     for (const h of out.txHashes) lines.push(`https://celoscan.io/tx/${h}`);
     await this.o.notify(r.account as Address, lines.join("\n")).catch(() => {});
   }

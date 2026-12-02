@@ -2,7 +2,7 @@
  * HTTP client for the web backend's Mini App API, so Telegram and the mini app share one quote
  * (same quoteId, same expiry). Quotes and receipt reads are free: no payment, no transaction.
  */
-import { AgentPrepareRequest, AgentPrepareResponse, AgentSubmitRequest, ApiError, QuoteRequest, QuoteResponse, ReceiptResponse, SubmitResponse, type ApiErrorCode } from "./contract";
+import { AgentPrepareRequest, AgentPrepareResponse, AgentRuleReceiptRequest, AgentSubmitRequest, ApiError, QuoteRequest, QuoteResponse, ReceiptResponse, SubmitResponse, type ApiErrorCode } from "./contract";
 
 export class MiniAppApiError extends Error {
   constructor(
@@ -30,6 +30,8 @@ export interface MiniAppClient {
   agentPrepare(req: AgentPrepareRequest): Promise<AgentPrepareResponse>;
   /** Registers the receipt of the operator's fill, from what the chain shows. */
   agentSubmit(req: AgentSubmitRequest): Promise<SubmitResponse>;
+  /** Registers the receipt of a rule the operator ran through ArbolitoGuard, from what the chain shows. */
+  agentRuleReceipt(req: AgentRuleReceiptRequest): Promise<SubmitResponse>;
 }
 
 export function createMiniAppClient(opts: MiniAppClientOptions): MiniAppClient {
@@ -74,6 +76,10 @@ export function createMiniAppClient(opts: MiniAppClientOptions): MiniAppClient {
     },
     agentSubmit(req) {
       return call("/api/miniapp/agent/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(AgentSubmitRequest.parse(req)) }, SubmitResponse);
+    },
+    agentRuleReceipt(req) {
+      // Anchoring can wait for its own transaction.
+      return call("/api/miniapp/agent/rule-receipt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(AgentRuleReceiptRequest.parse(req)), signal: AbortSignal.timeout(60_000) }, SubmitResponse);
     },
     receipt(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return Promise.reject(new MiniAppApiError("bad_request", 0, "bad receipt id"));

@@ -46,14 +46,17 @@ export interface AgentPayDeps {
 }
 
 export type PayOutcome =
-  | { status: "paid"; receiptUrl: string | null; amountOut: bigint }
+  | { status: "paid"; receiptUrl: string | null; amountIn: bigint; amountOut: bigint; hash: Hex }
   | { status: "held" | "skipped" | "failed"; why: string }
   | { status: "unknown"; hash: Hex };
 
 const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** Pays one person, or says why not. Never throws. */
-export async function payOne(d: AgentPayDeps, account: Address, payee: PayrollPayee, priced: PayrollFill, lang: Lang): Promise<PayOutcome> {
+/**
+ * Pays one person, or says why not. Never throws. `priced` is the payday's own price, which the payment
+ * may not move past; null for a monthly send, where the payer's minimum rate in the guard is the limit.
+ */
+export async function payOne(d: AgentPayDeps, account: Address, payee: PayrollPayee, priced: PayrollFill | null, lang: Lang): Promise<PayOutcome> {
   const size = payee.exact !== undefined ? { amountOut: payee.exact } : { amount: payee.usd! };
   let q;
   try {
@@ -65,7 +68,7 @@ export async function payOne(d: AgentPayDeps, account: Address, payee: PayrollPa
   const amountIn = BigInt(q.amountIn);
   const out = BigInt(q.expectedOut);
   // The payday was ready at its own prices; a payment that moved since is held, not paid.
-  if (payee.exact !== undefined ? amountIn * 10_000n > priced.amountIn * (10_000n + PAY_MOVE_BPS) : out * 10_000n < priced.amountOut * (10_000n - PAY_MOVE_BPS)) {
+  if (priced && (payee.exact !== undefined ? amountIn * 10_000n > priced.amountIn * (10_000n + PAY_MOVE_BPS) : out * 10_000n < priced.amountOut * (10_000n - PAY_MOVE_BPS))) {
     return { status: "held", why: "the price moved since the payday was checked" };
   }
   const stage = payee.exact !== undefined ? (amountIn * (10_000n + EXACT_HEADROOM_BPS) + 9_999n) / 10_000n : amountIn;
@@ -96,7 +99,7 @@ export async function payOne(d: AgentPayDeps, account: Address, payee: PayrollPa
         if (i < 3) await d.sleep(i * 5_000);
       }
     }
-    outcome = { status: "paid", receiptUrl, amountOut: BigInt(prep.buyAmount) };
+    outcome = { status: "paid", receiptUrl, amountIn: BigInt(prep.takerPays), amountOut: BigInt(prep.buyAmount), hash: fill.hash };
     return outcome;
   } catch (e) {
     const why = e instanceof MiniAppApiError ? e.message : (e as Error).message;

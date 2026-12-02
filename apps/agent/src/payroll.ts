@@ -11,12 +11,13 @@
  */
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Api } from "grammy";
-import { erc20Abi, type Address, type Hex } from "viem";
+import { erc20Abi, formatUnits, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { TOKENS, loadEnv } from "@arbolito/config";
 import { BroadcastError, encodePayGuardStage, encodePayGuardUnstage, log, makeWalletClient, payGuardAbi, payGuardTakerProof, sendGuarded } from "@arbolito/chain";
 import { takerControlNonce } from "@arbolito/router";
 import { payPayday, type AgentPayDeps, type PayOutcome } from "./agent-payouts";
+import { withOperator } from "./operator-lock";
 import { claimRun, duePayrolls, finishRun, receiptRowsByTaker, setNextRun, stopRule, users, type RuleRow } from "@arbolito/db";
 import { PAYROLL_SYMS, PayrollParams, nextPayday, payrollTrigger, peopleCount, pricesPast, ratesOf, type PayrollFill, type PayrollPayee, type PayrollSym, type PriceMove } from "@arbolito/rules";
 import { MiniAppApiError, type MiniAppClient } from "./api";
@@ -218,15 +219,15 @@ export async function runPayday(deps: PayrollDeps, rule: Pick<RuleRow, "id" | "a
 }
 
 /**
- * "Pay for me", when AGENT_PAYOUTS=live with the pay guard, the operator key and the attribution code.
- * Off otherwise: ready paydays are then only announced, and the payer pays them.
+ * What the agent needs to pay through ArbolitoPayGuard, when AGENT_PAYOUTS=live with the pay guard, the
+ * operator key and the attribution code; null otherwise. Shared by paydays and monthly sends (rules.ts).
  */
-function agentPayouts(s: ReturnType<typeof getServices>): Pick<PayrollDeps, "pay"> {
+export function agentPayDeps(s: ReturnType<typeof getServices>): AgentPayDeps | null {
   const env = loadEnv();
-  if (env.AGENT_PAYOUTS !== "live") return {};
+  if (env.AGENT_PAYOUTS !== "live") return null;
   if (!env.PAY_GUARD_ADDRESS || !env.ARBOLITO_OPERATOR_PRIVATE_KEY || !env.ATTRIBUTION_CODE) {
     log("[agent-pay] AGENT_PAYOUTS=live but PAY_GUARD_ADDRESS, the operator key or ATTRIBUTION_CODE is missing: off");
-    return {};
+    return null;
   }
   const guard = env.PAY_GUARD_ADDRESS as Address;
   const operator = privateKeyToAccount(env.ARBOLITO_OPERATOR_PRIVATE_KEY as Hex);
@@ -248,7 +249,7 @@ function agentPayouts(s: ReturnType<typeof getServices>): Pick<PayrollDeps, "pay
         const tip = await s.chain.estimateMaxPriorityFeePerGas();
         const base = block.baseFeePerGas ?? (await s.chain.getGasPrice());
         // The payer's own money, bounded by their onchain limits: the guard's caps apply, not ours.
-        const res = await sendGuarded({ mode: "live", live: true, publicClient: s.chain, walletClient, to: guard, data, usdMicros: 0n, purpose, caps: NO_CAP, ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }) });
+        const res = await withOperator(() => sendGuarded({ mode: "live", live: true, publicClient: s.chain, walletClient, to: guard, data, usdMicros: 0n, purpose, caps: NO_CAP, ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }) }));
         return { ok: true, hash: res.hash };
       } catch (e) {
         if (e instanceof BroadcastError) return { ok: false, hash: e.hash, outcome: e.outcome, error: e.message };
@@ -263,7 +264,14 @@ function agentPayouts(s: ReturnType<typeof getServices>): Pick<PayrollDeps, "pay
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log,
   };
-  log(`[agent-pay] on: guard ${guard}, operator ${operator.address}, up to US$ ${env.AGENT_PAYOUT_MAX_USD} a payment`);
+  return d;
+}
+
+/** "Pay for me" on paydays. Off without agentPayDeps: ready paydays are then only announced, and the payer pays them. */
+function agentPayouts(s: ReturnType<typeof getServices>): Pick<PayrollDeps, "pay"> {
+  const d = agentPayDeps(s);
+  if (!d) return {};
+  log(`[agent-pay] on: guard ${d.guard}, up to US$ ${formatUnits(d.maxUsdMicros, 6)} a payment`);
   return { pay: (account, p, fills, lang) => payPayday(d, account as Address, p.payees, fills, lang) };
 }
 
