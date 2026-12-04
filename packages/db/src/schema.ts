@@ -402,7 +402,9 @@ export const agentPurchases = pgTable(
     used: boolean().notNull().default(false),
     feedbackTx: text(),
     feedbackScore: integer(),
+    /** The receipt an outside check confirmed (receipt checks bought per conversion); null otherwise. */
+    receiptId: uuid(),
     at: createdAt(),
   },
-  (t) => [index("agent_purchases_at_idx").on(t.at)],
+  (t) => [index("agent_purchases_at_idx").on(t.at), index("agent_purchases_receipt_idx").on(t.receiptId)],
 );

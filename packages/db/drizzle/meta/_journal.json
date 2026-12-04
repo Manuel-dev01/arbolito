@@ -71,6 +71,13 @@
       "when": 1793684474858,
       "tag": "0009_x402",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796418591333,
+      "tag": "0010_agent_purchase_receipt",
+      "breakpoints": true
     }
   ]
 }

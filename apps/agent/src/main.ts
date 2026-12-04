@@ -13,6 +13,7 @@ import { closeDb, getDb } from "@arbolito/db";
 import { createBot } from "./bot";
 import { startAgentBuysRunner } from "./agent-buys";
 import { startCompetitorsRunner } from "./competitors";
+import { startReceiptChecks } from "./receipt-checks";
 import { startOfficialRatesRunner } from "./official-rates";
 import { startPayrollRunner } from "./payroll";
 import { startRulesRunner } from "./rules";
@@ -66,6 +67,8 @@ const stopCompetitors = startCompetitorsRunner(getDb(), env);
 const stopOfficialRates = startOfficialRatesRunner(getDb());
 // Paid calls to other Celo agents, each rated on ERC-8004 (AGENT_BUYS=live).
 const stopAgentBuys = startAgentBuysRunner(getDb(), env);
+// An outside node (Chainstack, bought through buy) confirms each new receipt (AGENT_BUYS=live).
+const stopReceiptChecks = startReceiptChecks(getDb(), env);
 
 const stop = async () => {
   log("[bot] stopping");
@@ -76,6 +79,7 @@ const stop = async () => {
   stopCompetitors?.();
   stopOfficialRates();
   stopAgentBuys?.();
+  stopReceiptChecks?.();
   if (runner.isRunning()) await runner.stop();
   await closeDb();
   process.exit(0);

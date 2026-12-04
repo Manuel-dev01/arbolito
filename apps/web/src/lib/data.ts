@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { proofBundleSchema, type ProofBundle } from "@arbolito/proof";
-import { getDb, getPool, getReceiptRow, getSupersededRow, listReceiptRows, type Db, type ReceiptRow } from "@arbolito/db";
+import { getDb, getPool, getReceiptRow, getSupersededRow, listReceiptRows, receiptCheck, type Db, type ReceiptRow } from "@arbolito/db";
 import { attachDatabasePool } from "@vercel/functions";
 
 /**
@@ -26,6 +26,16 @@ export interface ReceiptRecord {
   supersededBy: string | null;
   /** URL id of the earlier receipt this one corrects. */
   supersedes: string | null;
+  /** The outside node's confirmation the agent bought for this receipt (single-receipt reads only). */
+  outsideCheck?: OutsideCheck | null;
+}
+
+export interface OutsideCheck {
+  provider: string;
+  confirmed: boolean;
+  /** The x402 payment that bought the check. */
+  paymentTx: string | null;
+  at: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -160,7 +170,10 @@ export async function getReceipt(id: string): Promise<ReceiptRecord | undefined>
     try {
       const rec = await read("getReceipt", async () => {
         const row = await getReceiptRow(db, id);
-        return row ? rowRecord(row, (await getSupersededRow(db, id))?.id ?? null) : undefined;
+        if (!row) return undefined;
+        const [superseded, check] = await Promise.all([getSupersededRow(db, id), receiptCheck(db, id)]);
+        const rec = rowRecord(row, superseded?.id ?? null);
+        return rec && { ...rec, outsideCheck: check && check.status === "sent" ? { provider: check.provider, confirmed: check.used, paymentTx: check.paymentTx, at: check.at.toISOString() } : null };
       });
       if (rec) return rec;
     } catch (e) {

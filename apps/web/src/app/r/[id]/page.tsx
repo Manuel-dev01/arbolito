@@ -355,6 +355,22 @@ export default async function ReceiptPage({ params, searchParams }: Props) {
                 ) : null}
                 <dt>{t.attribution}</dt>
                 <dd className="mono">{v.execution.attribution.join(", ") || "—"}</dd>
+                {rec.outsideCheck ? (
+                  <>
+                    <dt>{t.outsideCheck}</dt>
+                    <dd>
+                      {rec.outsideCheck.confirmed ? t.outsideOk(rec.outsideCheck.provider) : t.outsideNo(rec.outsideCheck.provider)}
+                      {rec.outsideCheck.paymentTx ? (
+                        <>
+                          {" "}
+                          <ExtLink href={txUrl(rec.outsideCheck.paymentTx)} className="mono small">
+                            {t.outsidePaid} {shortHex(rec.outsideCheck.paymentTx, 6, 4)} ↗
+                          </ExtLink>
+                        </>
+                      ) : null}
+                    </dd>
+                  </>
+                ) : null}
               </dl>
             </div>
 
