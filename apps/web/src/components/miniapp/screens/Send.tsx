@@ -132,7 +132,8 @@ export function SendAdd() {
   const [phone, setPhone] = useState("");
   const [name, setName] = useState(init?.name ?? "");
   const [tag, setTag] = useState("");
-  const [cur, setCur] = useState<Cur>(lang === "pt" ? "BRL" : "ARS");
+  // The likeliest currency for the language: reais in Portuguese, pesos in Spanish, naira in English (Nigeria).
+  const [cur, setCur] = useState<Cur>(lang === "pt" ? "BRL" : lang === "es" ? "ARS" : "NGN");
   const [address, setAddress] = useState(init?.address ?? "");
   const [details, setDetails] = useState(!minipay);
   // The address MiniPay's picker gave, so the form can say "Has MiniPay" while it is unchanged.
