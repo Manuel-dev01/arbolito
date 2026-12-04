@@ -63,6 +63,15 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-04 (evening): an outside check per receipt; naira vs Western Union; pay-for-me rehearsal
+- **Built (not pushed):**
+  - **Receipt checks** (`apps/agent/src/receipt-checks.ts`): for each new receipt, the bot buys one Chainstack Celo RPC batch through buy (US$ 0.01, USDT, from the buy payer). It confirms that the execution succeeded at the receipt's block and delivered the receipt's amount to its receiver. The receipt page shows "Outside check" with the payment. Each receipt is claimed before paying, so it is never paid twice. Limits: at most 60 a day, receipts from the last 48 h, the `AGENT_BUYS_MAX_USD` budget (shared with the CeloFX purchases), the build caps, and a stop on an unclear payment. On only with `AGENT_BUYS=live`.
+  - Migration `0010_agent_purchase_receipt` adds `agent_purchases.receipt_id`. Apply it before deploying.
+  - **Naira vs Western Union:** the 6-hourly browser session also reads USD→NGN (no extra cost). cNGN quotes and receipts compare against it, with cNGN's 6 decimals; they never compared before.
+- **Checked:** 739 unit tests, typechecks (root and web). Fork rehearsal of the live ArbolitoPayGuard against today's state passes: setup, stage US$ 1.20, the agent's taker proof accepted, a stranger's rejected, the payer's unstage. The Textile fill itself can't be rehearsed on a fork: Textile's firm quote checks the guard's mainnet balance. Indicative quote: US$ 1.20 → ₦1,741.88 on Textile.
+- **Found:** the live buy payer is `0x7e03…6c3c` (4.77 USDT, 0.40 USDC), not `0xD07b…` (0.06 USDT, last used 28 Oct). 04-reference is corrected. 125 buy payments so far.
+- **Next:** the founder's yes to push; then apply the migration and set `AGENT_BUYS=live` and `AGENT_BUYS_MAX_USD=10` on arbolito-bot. The founder's first real pay-for-me payday (US$ 1.20) from a team wallet to an independent payee. Friends' own USD₮→naira sends.
+
 ### 2026-12-04: funded wallets are counted per token; a bare `vitest run` is offline
 - **Edition-2 counting, per token.** A payer the team once sent tokens to is left out only when it spends one of those tokens.
   - `FUNDED_WALLETS` entries are now `wallet:token:token` (`pnpm funded:wallets --write` records the tokens from Blockscout); a plain `wallet` still means any token.

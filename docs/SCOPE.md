@@ -128,9 +128,9 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 ## T3 Build with buy
 | Criterion | Item | State |
 |---|---|---|
-| Use case | "vs Western Union" on quotes and receipts: a family sending dollars sees how many more pesos/reais Arbolito delivers than Western Union (before its fee). Western Union's rate is read live in a browser bought through buy | ✅ live (first readings 2026-10-21) |
-| Depth | x402 v1 client (`packages/x402`), buy payer `0xD07b…3e58`; 6 paid browser sessions so far, each settled on Celo; the bot refreshes every 6 h; /metrics lists every reading with its payment | 🟡 |
-| Demand | Each refresh is driven by quotes and receipts real users see; more users → more value from the same calls | ⬜ (needs pilot users) |
+| Use case | "vs Western Union" on quotes and receipts: a family sending dollars sees how many more pesos/reais/naira Arbolito delivers than Western Union (before its fee). Western Union's rate is read live in a browser bought through buy | ✅ live (first readings 2026-10-21) |
+| Depth | x402 v1 client (`packages/x402`), buy payer `0x7e03…6c3c` (before 28 Oct `0xD07b…3e58`); 125 paid buy calls through 2026-12-04, each settled on Celo; the bot refreshes Western Union every 6 h; /metrics lists every reading with its payment. New (2026-12-04, needs deploy and `AGENT_BUYS=live`): one Chainstack RPC batch bought per new receipt confirms it on a node the team doesn't run, shown on the receipt | 🟡 |
+| Demand | Each refresh is driven by quotes and receipts real users see; each new receipt buys one outside check, so paid calls grow with users | 🟡 (needs pilot users) |
 
 ## Infrastructure (done)
 - ✅ pnpm/TS monorepo, verified mainnet config (72/72 checks), 396 unit tests, fork tests on anvil.
