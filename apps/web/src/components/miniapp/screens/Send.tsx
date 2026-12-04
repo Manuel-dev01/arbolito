@@ -122,7 +122,6 @@ export function SendList() {
 
 export function SendAdd() {
   const { t, lang, saveContact, setSend, go, toast, wallet } = useApp();
-  const pick = usePickFromMiniPay();
   // Outside MiniPay there is no picker or phone lookup: the address is how a contact is saved.
   const minipay = wallet.kind === "minipay";
   const [init] = useState(() => {
@@ -136,7 +135,19 @@ export function SendAdd() {
   const [cur, setCur] = useState<Cur>(lang === "pt" ? "BRL" : "ARS");
   const [address, setAddress] = useState(init?.address ?? "");
   const [details, setDetails] = useState(!minipay);
-  const fromPicker = !!init && address === init.address;
+  // The address MiniPay's picker gave, so the form can say "Has MiniPay" while it is unchanged.
+  const [pickedAddr, setPickedAddr] = useState(init?.address ?? null);
+  const fromPicker = pickedAddr !== null && address === pickedAddr;
+  // Picking from this form fills this form. (Navigating to "send-add" from here would keep the same
+  // screen mounted, so a contact handed over through `picked` would never be read.)
+  const pick = async () => {
+    toast(t.toastContacts);
+    const c = await wallet.requestContact();
+    if (!c) return toast(t.noContactPicked);
+    setName(c.name);
+    setAddress(c.address);
+    setPickedAddr(c.address);
+  };
   const badAddr = address.trim() !== "" && !ADDRESS_RE.test(address.trim());
   const ok = name.trim().length > 0 && ((minipay && phone.trim().length > 0) || ADDRESS_RE.test(address.trim())) && !badAddr;
   const save = () => {
