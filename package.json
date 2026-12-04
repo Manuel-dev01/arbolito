@@ -24,7 +24,7 @@
     "contracts:test": "forge test --root contracts --offline --no-match-path \"test/fork/*\"",
     "contracts:test:fork": "forge test --root contracts --match-path \"test/fork/*\" --fork-url https://forno.celo.org",
     "test": "pnpm contracts:test && vitest run --project unit",
-    "test:all": "pnpm contracts:test && vitest run",
+    "test:all": "pnpm contracts:test && vitest run --project unit --project db --project fork",
     "test:unit": "vitest run --project unit",
     "test:fork": "pnpm contracts:build && vitest run --project fork",
     "typecheck": "tsc --noEmit -p tsconfig.json",

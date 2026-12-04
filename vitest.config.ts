@@ -1,5 +1,12 @@
 import { defineConfig } from "vitest/config";
 
+/**
+ * A bare `vitest run` (or `pnpm test`) runs only the offline unit suite, so a clean clone passes with no
+ * .env, database or anvil. The db and fork projects run only when named: `--project db`, `--project fork`
+ * (pnpm test:db, pnpm test:fork, pnpm test:all).
+ */
+const named = (p: string) => process.argv.some((a, i) => a === `--project=${p}` || (a === "--project" && process.argv[i + 1] === p));
+
 export default defineConfig({
   test: {
     projects: [
@@ -13,7 +20,7 @@ export default defineConfig({
           exclude: ["**/*.fork.test.ts", "**/*.db.test.ts", "**/node_modules/**"],
         },
       },
-      {
+      ...(named("db") ? [{
         // Integration tests against the real Postgres (DATABASE_URL); they clean up after themselves.
         test: {
           name: "db",
@@ -21,8 +28,8 @@ export default defineConfig({
           testTimeout: 30_000,
           fileParallelism: false,
         },
-      },
-      {
+      }] : []),
+      ...(named("fork") ? [{
         test: {
           name: "fork",
           include: ["packages/*/test/**/*.fork.test.ts"],
@@ -31,7 +38,7 @@ export default defineConfig({
           hookTimeout: 180_000,
           fileParallelism: false,
         },
-      },
+      }] : []),
     ],
   },
 });
