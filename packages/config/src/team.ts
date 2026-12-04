@@ -35,6 +35,27 @@ export function addressSet(list?: string): Set<string> {
   return new Set((list ?? "").split(",").map(lower).filter((a) => /^0x[0-9a-f]{40}$/.test(a)));
 }
 
+/** Wallets the team sent tokens to, and which tokens: null means any token (an entry with no tokens listed). */
+export type FundedWallets = ReadonlyMap<string, ReadonlySet<string> | null>;
+
+const HEX40 = /^0x[0-9a-f]{40}$/;
+
+/**
+ * FUNDED_WALLETS: comma-separated entries, each `wallet` (funded with any token) or
+ * `wallet:token:token…` (funded only with those tokens). Lowercased; malformed entries are ignored.
+ */
+export function fundedWallets(list?: string): Map<string, Set<string> | null> {
+  const out = new Map<string, Set<string> | null>();
+  for (const entry of (list ?? "").split(",")) {
+    const [wallet = "", ...tokens] = entry.split(":").map(lower);
+    if (!HEX40.test(wallet) || !tokens.every((t) => HEX40.test(t))) continue;
+    const prev = out.get(wallet);
+    if (prev === null || !tokens.length) out.set(wallet, null);
+    else out.set(wallet, new Set([...(prev ?? []), ...tokens]));
+  }
+  return out;
+}
+
 /** Every team wallet, lowercased, plus any listed in `extra` (TEAM_WALLETS, comma-separated). */
 export function teamWallets(extra?: string): Set<string> {
   return new Set([...Object.values(TEAM_WALLETS).map(lower), ...addressSet(extra)]);

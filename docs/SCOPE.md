@@ -19,7 +19,7 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 | Nigerian naira (cNGN) for users: hold, convert and send; Textile only; ₦ references | ✅ first mainnet conversion 2026-11-23; a payout to a payee is fork-rehearsed only |
 | Payouts to a payee in cNGN, wARS or wBRL: Textile firm fill, then the exact amount forwarded; the receipt names the payee | ✅ (send to a contact) |
 | Self-trade guard: a team wallet never takes a fill from our own desk; own-desk fills are left out of the counts | ✅ |
-| /metrics edition-2 view: tagged Textile taker conversions in the listed corridors, by wallets outside the team and not funded directly by it; payees | ✅ live |
+| /metrics edition-2 view: tagged Textile taker conversions in the listed corridors, by wallets outside the team; a wallet we once sent tokens to counts only when it spends a token we never sent it (per token, one hop: Joseph, paid wARS by a rule, counts when he sends his own USD₮); payees we ever sent tokens to never count | ✅ live |
 | Pay an exact local amount ("₦75,000"), cNGN and wCOP | 🟡 live, fork-rehearsed; no real payout yet |
 | CBN official USD/NGN on receipts, under its own date | ✅ live |
 | Batch payouts (many payees, one review, a receipt each) and a payout statement at `/payouts/<id>` (link and PDF) | 🟡 live; no real payout yet |

@@ -44,8 +44,12 @@ export const envSchema = z.object({
   /** Extra team wallets (comma-separated) beyond packages/config/src/team.ts: never counted as users, never filled by our desk. */
   TEAM_WALLETS: opt(z.string().regex(/^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40})*$/, "comma-separated 0x addresses")),
 
-  /** Wallets the team ever sent tokens to (pnpm funded:wallets --write): never counted as independent users. Private, like TEAM_WALLETS. */
-  FUNDED_WALLETS: opt(z.string().regex(/^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40})*$/, "comma-separated 0x addresses")),
+  /**
+   * Wallets the team ever sent tokens to, with the tokens (pnpm funded:wallets --write): `wallet:token:token`,
+   * comma-separated. Such a wallet never counts as an independent payer when it spends one of those tokens.
+   * Private, like TEAM_WALLETS.
+   */
+  FUNDED_WALLETS: opt(z.string().regex(/^0x[0-9a-fA-F]{40}(:0x[0-9a-fA-F]{40})*(,0x[0-9a-fA-F]{40}(:0x[0-9a-fA-F]{40})*)*$/, "comma-separated 0x addresses, each optionally :token:token")),
 
   // Reference rates
   DOLAR_API_URL: z.string().url().default("https://dolarapi.com/v1"),

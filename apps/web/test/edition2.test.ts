@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TEAM_WALLETS, TOKENS, addressSet, teamWallets } from "@arbolito/config";
+import { TEAM_WALLETS, TOKENS, addressSet, fundedWallets, teamWallets } from "@arbolito/config";
 import { readFileRecord, type ReceiptRecord } from "../src/lib/data";
 import { EDITION2_CODE, computeEdition2 } from "../src/lib/edition2";
 
@@ -92,6 +92,29 @@ describe("edition 2 metrics", () => {
     const m = computeEdition2([rec({ taker: PAYER2 }), rec({ recipient: ADA })], { team, funded });
     expect([m.conversions.length, m.payers.map((p) => p.address), m.recipients.length]).toEqual([1, [PAYER], 0]);
     expect(m.excludedCounts).toEqual({ funded_taker: 1 });
+  });
+
+  it("a payer we sent wARS counts when spending USD₮ we never sent; not when spending what we sent", () => {
+    const funded = fundedWallets(`${PAYER}:${TOKENS.wARS.address}`);
+    const own = computeEdition2([rec({ taker: PAYER })], { team, funded });
+    expect([own.conversions.length, own.payers.map((p) => p.address)]).toEqual([1, [PAYER]]);
+    const ours = computeEdition2([rec({ taker: PAYER })], { team, funded: fundedWallets(`${PAYER}:${TOKENS.USDT.address}`) });
+    expect([ours.conversions.length, ours.excludedCounts]).toEqual([0, { funded_taker: 1 }]);
+    const any = computeEdition2([rec({ taker: PAYER })], { team, funded: fundedWallets(PAYER) });
+    expect(any.excludedCounts).toEqual({ funded_taker: 1 });
+  });
+
+  it("a payee we ever sent tokens to never counts as independent", () => {
+    const m = computeEdition2([rec({ recipient: ADA })], { team, funded: fundedWallets(`${ADA}:${TOKENS.wARS.address}`) });
+    expect([m.conversions.length, m.recipients.length]).toEqual([1, 0]);
+  });
+
+  it("reads FUNDED_WALLETS entries with and without tokens", () => {
+    const w = TOKENS.wARS.address.toLowerCase(), u = TOKENS.USDT.address.toLowerCase();
+    const f = fundedWallets(` ${PAYER}:${TOKENS.wARS.address},${PAYER}:${TOKENS.USDT.address},${PAYER2},${PAYER2}:${w},nope,${ADA}:bad `);
+    expect(f.get(PAYER)).toEqual(new Set([w, u]));
+    expect(f.get(PAYER2)).toBeNull();
+    expect([f.has(ADA), f.size]).toEqual([false, 2]);
   });
 
   it("counts private wallets' exclusions without listing them", () => {

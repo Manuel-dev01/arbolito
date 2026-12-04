@@ -1,4 +1,4 @@
-import { isOwnMaker, isPublicTeamWallet } from "@arbolito/config";
+import { isOwnMaker, isPublicTeamWallet, type FundedWallets } from "@arbolito/config";
 import type { ReceiptRecord } from "./data";
 import { tokenRef, usdNotionalMicros, type TokenRef } from "./receipt-view";
 
@@ -8,8 +8,11 @@ import { tokenRef, usdNotionalMicros, type TokenRef } from "./receipt-view";
  * - only transactions tagged with the edition's code, executed from 20 Nov 2026;
  * - a conversion counts when it took a Textile firm quote as taker in a listed corridor (Arbolito's
  *   own desk as maker doesn't count, nor does a team wallet as taker);
- * - payers and payees count only outside the team (packages/config/src/team.ts + TEAM_WALLETS) and
- *   when the team never sent them tokens (FUNDED_WALLETS).
+ * - payers and payees count only outside the team (packages/config/src/team.ts + TEAM_WALLETS);
+ * - a payer the team once sent tokens to (FUNDED_WALLETS) doesn't count when it spends one of those
+ *   tokens: Joseph, paid in wARS by a rule, counts when he spends USD₮ we never sent him. The rule is
+ *   one hop and per token, and every counted conversion links its transaction, so where the USD₮ came
+ *   from can be checked onchain. A payee the team ever sent tokens to doesn't count at all.
  * Everything left out is counted by reason. A receipt is linked only when that doesn't tell whose
  * wallet it is: private team wallets and the people we funded are counted, never listed.
  */
@@ -83,7 +86,15 @@ function trackLeg(q: { tokenIn: string; tokenOut: string; amountIn: string; amou
   };
 }
 
-export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet<string>; funded?: ReadonlySet<string>; since?: string }): Edition2 {
+/** Did the team send `wallet` this token? A plain set means "funded with any token". */
+function fundedWith(funded: ReadonlySet<string> | FundedWallets, wallet: string, token: string): boolean {
+  if (!(funded instanceof Map)) return funded.has(wallet);
+  if (!funded.has(wallet)) return false;
+  const tokens = funded.get(wallet);
+  return tokens == null || tokens.has(token.toLowerCase());
+}
+
+export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet<string>; funded?: ReadonlySet<string> | FundedWallets; since?: string }): Edition2 {
   const { team, funded = new Set<string>(), since = EDITION2_SINCE } = o;
   const independent = (a: string) => !team.has(a) && !funded.has(a);
   const out: Edition2 = { conversions: [], byCorridor: [], payers: [], recipients: [], repeatPayers: 0, totalUsdMicros: 0n, excludedCounts: {}, excluded: [] };
@@ -107,7 +118,7 @@ export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet
       exclude("team_taker", isPublicTeamWallet(taker));
       continue;
     }
-    if (funded.has(taker)) {
+    if (fundedWith(funded, taker, b.request.tokenIn)) {
       exclude("funded_taker", false);
       continue;
     }

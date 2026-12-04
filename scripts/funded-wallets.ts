@@ -1,6 +1,7 @@
 /**
- * Every wallet the team's public wallets (packages/config/src/team.ts) ever sent tokens to, from
- * Blockscout. Those wallets aren't independent in the hackathon's sense, so /metrics never counts them.
+ * Every wallet the team's public wallets (packages/config/src/team.ts) ever sent tokens to, and which
+ * tokens, from Blockscout. /metrics never counts such a wallet as an independent payer when it spends
+ * one of those tokens (FUNDED_WALLETS entries are `wallet:token:token`).
  *   pnpm funded:wallets            counts only (no addresses printed: they include personal transfers)
  *   pnpm funded:wallets --write    also saves FUNDED_WALLETS in .env (gitignored)
  * Read-only. One hop: it doesn't follow what a funded wallet sends on, nor who funds the founder. The
@@ -14,7 +15,7 @@ const API = "https://celo.blockscout.com/api/v2/addresses";
 const MAX_PAGES = 200;
 
 interface Page {
-  items: { from: { hash: string }; to: { hash: string } }[];
+  items: { from: { hash: string }; to: { hash: string }; token?: { address?: string; address_hash?: string } }[];
   next_page_params: Record<string, string | number> | null;
 }
 
@@ -33,7 +34,7 @@ async function page(url: string): Promise<Page> {
 
 async function main() {
   const team = teamWallets(loadEnv().TEAM_WALLETS);
-  const funded = new Set<string>();
+  const funded = new Map<string, Set<string>>();
   for (const [name, address] of Object.entries(TEAM_WALLETS)) {
     if (name === "desk") continue; // its outflows are Textile fills, paid for by the taker
     const before = funded.size;
@@ -43,7 +44,10 @@ async function main() {
       const p = await page(`${API}/${address}/token-transfers?type=ERC-20&filter=from${next}`);
       for (const t of p.items) {
         const to = t.to.hash.toLowerCase();
-        if (t.from.hash.toLowerCase() === address.toLowerCase() && !team.has(to)) funded.add(to);
+        if (t.from.hash.toLowerCase() !== address.toLowerCase() || team.has(to)) continue;
+        const token = (t.token?.address_hash ?? t.token?.address ?? "").toLowerCase();
+        if (!/^0x[0-9a-f]{40}$/.test(token)) throw new Error(`${name}: a transfer without a token address; nothing written`);
+        funded.set(to, (funded.get(to) ?? new Set()).add(token));
       }
       if (!p.next_page_params) break;
       next = `&${new URLSearchParams(Object.entries(p.next_page_params).map(([k, v]) => [k, String(v)]))}`;
@@ -52,7 +56,7 @@ async function main() {
   }
   console.log(`${funded.size} funded addresses (contracts included: they are never takers)`);
   if (!process.argv.includes("--write")) return;
-  const line = `FUNDED_WALLETS=${[...funded].sort().join(",")}`;
+  const line = `FUNDED_WALLETS=${[...funded].sort(([a], [b]) => a.localeCompare(b)).map(([w, ts]) => [w, ...[...ts].sort()].join(":")).join(",")}`;
   const env = readFileSync(".env", "utf8");
   const has = /^FUNDED_WALLETS=.*$/m.test(env);
   writeFileSync(".env", has ? env.replace(/^FUNDED_WALLETS=[^\r\n]*/m, line) : env.replace(/^(TEAM_WALLETS=[^\r\n]*)/m, `$1\n${line}`));

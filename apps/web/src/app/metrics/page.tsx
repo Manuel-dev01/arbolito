@@ -6,7 +6,7 @@ import { getLang, LOCALE, messages, withLang } from "../../i18n/messages";
 import { anchorFor, listReceiptsCached } from "../../lib/cached";
 import { formatBps, formatFixed, formatMoney, formatToken, shortHex } from "../../lib/format";
 import { RECEIPTS_ADDRESS } from "../../lib/chain";
-import { addressSet, teamWallets } from "@arbolito/config";
+import { fundedWallets, teamWallets } from "@arbolito/config";
 import { computeEdition2 } from "../../lib/edition2";
 import { computeMetrics } from "../../lib/metrics";
 import { addressUrl, txUrl } from "../../lib/receipts-abi";
@@ -37,7 +37,7 @@ export default async function MetricsPage({ searchParams }: Props) {
     ),
   );
   const m = computeMetrics(records, anchors);
-  const e2 = computeEdition2(records, { team: teamWallets(process.env.TEAM_WALLETS), funded: addressSet(process.env.FUNDED_WALLETS) });
+  const e2 = computeEdition2(records, { team: teamWallets(process.env.TEAM_WALLETS), funded: fundedWallets(process.env.FUNDED_WALLETS) });
   const symbol = (s: string) => (s === "USDT" ? "USD₮" : s);
   const te = t.e2;
   const usd = (micros: bigint) => formatMoney(micros, 6, "USD", locale);
