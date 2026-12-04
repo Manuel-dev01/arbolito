@@ -63,6 +63,17 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-04: funded wallets are counted per token; a bare `vitest run` is offline
+- **Edition-2 counting, per token.** A payer the team once sent tokens to is left out only when it spends one of those tokens.
+  - `FUNDED_WALLETS` entries are now `wallet:token:token` (`pnpm funded:wallets --write` records the tokens from Blockscout); a plain `wallet` still means any token.
+  - Why: Joseph (the founder's friend, outside the team) was paid wARS by a rule on 1 Dec, which put his wallet on the funded list for good. He was sent only wARS and wCOP, so a send of his own USD₮ now counts.
+  - Payees the team ever sent tokens to still never count. One hop only; every counted conversion links its transaction, so the USD₮'s origin can be checked onchain.
+  - The 6 edition-2 receipts so far all stay out: the payer on each is the founder's MiniPay wallet (`team_taker`).
+- **AskBots round 2 (8.5/10): "some tests fail".** A clean clone passes `pnpm test` with no `.env` (125 Solidity, 731 unit). A bare `vitest run` also started the db and fork projects, which need Postgres and anvil. Those now run only when named (`--project db`, `--project fork`, `pnpm test:all`).
+- **README:** the edition-2 section is now headed "Built during this hackathon (since 20 November 2026)", as AskBots asked.
+- **Checks:** 734 unit tests and 125 Solidity tests pass (`pnpm test`); typecheck clean.
+- **Next:** update `FUNDED_WALLETS` on Vercel to the per-token list (needs the founder's yes), then Joseph sends his own USD₮ through the app.
+
 ### 2026-12-02: monthly sends on Textile FX first; receipts for every rule run (live)
 - **Why:** the 1 Dec monthly send to Joseph (3 USDT → 5,217.70 wARS, [swap](https://celoscan.io/tx/0x485fe799e7f6b29f071119bfdc0927d5470eaac3782d8228b4fde0252508733a), [send](https://celoscan.io/tx/0x39e14e54cc4965d054879c8ddc5de1a277e5d4d89008e59b600144e843e11797)) was real, tagged and run by the agent. It went through Uniswap, though, and left no receipt, so no edition-2 count, /metrics or /agent could see it.
 - **Built (`4e9da21`):**

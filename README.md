@@ -1,6 +1,6 @@
 # Arbolito
 
-**Built during this hackathon (from 20 Nov 2026):** ArbolitoPayGuard (a new contract that lets the agent pay people on Textile FX itself, within limits the payer sets onchain), payouts drafted from the chat, naira support, batch payouts, payout statements, exact local amounts, scheduled payroll, the official naira rate, self-trade protection, and edition-2 attribution and metrics. [Review the changes from `9f753b7` to `main`](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main). Edition 1 already supplied the Mini App, Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the maker desk.
+**Built during this hackathon (build start 20 Nov 2026):** the list is in [Built during this hackathon](#built-during-this-hackathon-since-20-november-2026). New: ArbolitoPayGuard (a new contract that lets the agent pay people on Textile FX itself, within limits the payer sets onchain), payouts drafted from the chat, naira support, batch payouts, payout statements, exact local amounts, scheduled payroll, monthly sends on Textile with a receipt for every run, wallets outside MiniPay, the official naira rate, self-trade protection, and edition-2 attribution and metrics. [Review the changes from `9f753b7` (15 Nov, the last commit before) to `main`](https://github.com/Manuel-dev01/arbolito/compare/9f753b7...main). Built before, in edition 1: the Mini App, Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the maker desk.
 
 **Pay people in their own money.** You hold dollars and owe people in Nigeria, Argentina or Brazil. Arbolito is an AI money-changer on Celo: it gets the price, changes the dollars, and each person receives naira, pesos or reais, with a receipt both sides can check. An *arbolito* is the street money-changer of Buenos Aires. This one lives inside MiniPay and on Telegram:
 - It changes and sends **dollars, Argentine pesos, Brazilian reais, Colombian and Mexican pesos and, since edition 2, Nigerian naira** (USDT, wARS, wBRL, wCOP, wMXN, cNGN) at the best route it can find.
@@ -11,7 +11,7 @@
 
 Next to it runs **Arbolito Desk**, a market maker that quotes six currency corridors on Textile FX.
 
-Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile FX): start at [Edition 2](#edition-2-whats-new-since-20-november-2026). It extends the project that won **1st place, Open Corridors: Textile FX** in the previous edition, Agents on Open Rails. Everything below runs on **Celo mainnet** with real money. Transactions prepared for users and sent by the agent carry the ERC-8021 code **`celo_0acfe36b6ea3`** (edition 2) and `celo_e054d92430a5` (edition 1).
+Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile FX): start at [Edition 2](#built-during-this-hackathon-since-20-november-2026). It extends the project that won **1st place, Open Corridors: Textile FX** in the previous edition, Agents on Open Rails. Everything below runs on **Celo mainnet** with real money. Transactions prepared for users and sent by the agent carry the ERC-8021 code **`celo_0acfe36b6ea3`** (edition 2) and `celo_e054d92430a5` (edition 1).
 
 | | Link |
 |---|---|
@@ -26,7 +26,7 @@ Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile F
 | For agents | MCP `https://arbolito-livid.vercel.app/api/mcp` · A2A [agent card](https://arbolito-livid.vercel.app/.well-known/agent-card.json) · x402 `GET /api/x402/quote`, `GET /api/x402/rates` |
 
 ## Contents
-- [Edition 2: what's new since 20 November 2026](#edition-2-whats-new-since-20-november-2026)
+- [Built during this hackathon (since 20 November 2026)](#built-during-this-hackathon-since-20-november-2026)
 - [Try it in 5 minutes](#try-it-in-5-minutes)
 - [Where each track is answered (edition 1)](#where-each-track-is-answered-edition-1)
 - [The problem](#the-problem)
@@ -41,7 +41,7 @@ Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile F
 - [Run it locally](#run-it-locally)
 - [More docs](#more-docs)
 
-## Edition 2: what's new since 20 November 2026
+## Built during this hackathon (since 20 November 2026)
 
 **The job.** Someone holding dollars pays several people abroad every week or month. Today they pick a rate, trust a middleman, and check with each person that the right amount arrived. With Arbolito they review one list, confirm in their own wallet, and everyone gets a receipt.
 
@@ -75,6 +75,7 @@ The last commit before edition 2 was [`9f753b7`](https://github.com/Manuel-dev01
 | **Any wallet, not only MiniPay** | [`4e75b3e`](https://github.com/Manuel-dev01/arbolito/commit/4e75b3e) | Outside MiniPay, the app lists the browser's wallets (MetaMask, Rabby…) and connects with a button. It moves the wallet to Celo and refuses smart-contract accounts, because Textile verifies the taker's own signature. Network fees are paid in CELO. Pay several people, paydays and *Pay for me* work the same |
 | **Payments prefer Textile** | [`cc89b1e`](https://github.com/Manuel-dev01/arbolito/commit/cc89b1e) | A payment to a person takes Textile FX when it is within 0.10% of the best route |
 | **Monthly sends on Textile, with receipts** | [`4e9da21`](https://github.com/Manuel-dev01/arbolito/commit/4e9da21) | A monthly send the agent runs pays on Textile FX through ArbolitoPayGuard when *Pay for me* covers that contact, and on Uniswap through ArbolitoGuard otherwise. Every rule run now writes a receipt naming who was paid, checked against the guard's own onchain events |
+| **Counting a payer once paid by us** | [`edition2.ts`](apps/web/src/lib/edition2.ts) | A wallet the team once sent tokens to doesn't count as a payer when it spends those tokens, and does when it spends its own (a friend paid in wARS who later sends his own USD₮). Per token, one hop; payees the team ever paid never count |
 | **Edition-2 tag and metrics** | [`470c09a`](https://github.com/Manuel-dev01/arbolito/commit/470c09a), [`81cf3c6`](https://github.com/Manuel-dev01/arbolito/commit/81cf3c6) | Both codes on user and agent transactions; a view that counts only tagged Textile taker conversions in the track's corridors |
 
 From edition 1: the Mini App and Telegram bot, single sends, anchored receipts, ArbolitoGuard rules, x402 and the desk. The desk is a Textile **maker**, so nothing it does is part of this entry.
@@ -285,7 +286,7 @@ Arbolito Desk: price feed ─► Stitch (Textile filler) ◄─► Textile RFQ; 
   - Every transaction Arbolito sends is **simulated first**, **tagged**, and **capped** in code.
   - Nothing that may have moved money is retried blindly. Every paid call is quoted first, for free.
   - Every new money path is rehearsed on an **anvil fork of Celo mainnet** first. That covers the guard, the rules runner and the peso guardian, run against the deployed contract.
-- **Tests:** about 690 TypeScript unit tests and 125 Solidity tests (`pnpm test`, offline), plus database tests and fork tests against real mainnet state.
+- **Tests:** about 735 TypeScript unit tests and 125 Solidity tests (`pnpm test`, offline), plus database tests and fork tests against real mainnet state.
 - **The full design:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It covers components, wallets and keys, every money flow as a sequence diagram, the ProofBundle, the safety model, the data model and testing.
 
 ## Repo map
@@ -305,7 +306,7 @@ Arbolito Desk: price feed ─► Stitch (Textile filler) ◄─► Textile RFQ; 
 
 ## Run it locally
 
-`pnpm test` runs Solidity unit tests and TypeScript unit tests offline, with no `.env` or RPC required. `pnpm test:unit` runs only the TypeScript unit tests. Install dependencies and Solidity 0.8.28 once before going offline. Fork tests are opt-in (`pnpm contracts:test:fork`, `pnpm test:fork`) and need a Celo RPC; database tests (`pnpm test:db`) need a test database.
+`pnpm test` runs Solidity unit tests and TypeScript unit tests offline, with no `.env` or RPC required. `pnpm test:unit` (or a bare `vitest run`) runs only the TypeScript unit tests. Install dependencies and Solidity 0.8.28 once before going offline. Fork tests are opt-in (`pnpm contracts:test:fork`, `pnpm test:fork`) and need a Celo RPC; database tests (`pnpm test:db`) need a test database.
 Needs Node 22+, pnpm and [Foundry](https://getfoundry.sh). forge-std is vendored, so a plain `git clone` is enough (no submodules).
 
 ```bash
