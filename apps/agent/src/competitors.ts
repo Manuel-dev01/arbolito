@@ -1,7 +1,7 @@
 /**
  * Keeps Western Union's rates fresh for "vs Western Union" on quotes and receipts. Every few hours
  * it buys one short browser session through buy (x402, USDT, from the buy payer), reads Western
- * Union's converter for dollars → reais and pesos, and stores the readings with the payment.
+ * Union's converter for dollars → reais, pesos and naira, and stores the readings with the payment.
  * Enabled with COMPETITORS_RUNNER=live and BUY_PAYER_PRIVATE_KEY; `pnpm buy rates --live` runs one
  * refresh by hand.
  *
@@ -18,7 +18,7 @@ import { DbLedger, insertCompetitorRates, latestCompetitorRates, type Db } from 
 import { fetchReferences, type Reference } from "@arbolito/router";
 import { PaymentUncertainError, payRequest, quoteRequest } from "@arbolito/x402";
 
-const CORRIDORS: Corridor[] = ["USD-BRL", "USD-ARS"];
+const CORRIDORS: Corridor[] = ["USD-BRL", "USD-ARS", "USD-NGN"];
 const REFRESH_MS = 6 * 3_600_000;
 const CHECK_MS = 3_600_000;
 /** A 2-minute browser costs US$ 0.0042; refuse anything above a cent. */
@@ -34,10 +34,10 @@ const UNRESOLVED_LOOKBACK_MS = 7 * 24 * 3_600_000;
  */
 const STARTUP_DELAY_MS = 3 * 60_000;
 
-/** Our own reference for a sanity check: crypto/official pesos, the market real. */
+/** Our own reference for a sanity check: crypto/official pesos, the market real, Textile's or the official naira. */
 function referenceFor(c: Corridor, refs: Reference[]): number | null {
   const fiat = c.split("-")[1];
-  const order = fiat === "ARS" ? ["crypto", "official", "uniswap_mid"] : ["textile_mid", "uniswap_mid", "official"];
+  const order = fiat === "ARS" ? ["crypto", "official", "uniswap_mid"] : fiat === "NGN" ? ["textile_mid", "official"] : ["textile_mid", "uniswap_mid", "official"];
   for (const name of order) {
     const r = refs.find((x) => x.name === name && x.pair === `USD/${fiat}`);
     if (r && Number(r.rate) > 0) return Number(r.rate);

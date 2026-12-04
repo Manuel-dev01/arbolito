@@ -26,8 +26,12 @@ describe("vs Western Union", () => {
     expect(vsWesternUnion("USDT", "wBRL", 100_000_000n, 506n * E18, [])).toBeNull();
   });
 
-  it("never compares cNGN, even with a naira reading: it has 6 decimals and this math assumes 18", () => {
+  it("dollars → naira, in cNGN's 6 decimals", () => {
     const ngn = [...refs, { name: "western_union", pair: "USD/NGN", rate: "1400", at: "2026-11-23T10:00:00.000Z" }];
-    expect(vsWesternUnion("USDT", "cNGN", 1_000_000n, 1_443_000_000n, ngn)).toBeNull();
+    // US$ 1 → ₦1,443 with Arbolito; Western Union's rate gives ₦1,400.
+    const v = vsWesternUnion("USDT", "cNGN", 1_000_000n, 1_443_000_000n, ngn)!;
+    expect(v.pct).toBe(3.07);
+    expect(v.deltaOut).toBe("43000000");
+    expect(vsWesternUnion("USDT", "cNGN", 1_000_000n, 1_443_000_000n, refs)).toBeNull();
   });
 });

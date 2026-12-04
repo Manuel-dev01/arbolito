@@ -6,11 +6,12 @@
  * and buy's browser exposes an accessibility snapshot (raw page text is blocked by its policy).
  * Remitly was tried and dropped: its page crashed the session, and it doesn't pay out pesos.
  */
-export type Corridor = "USD-ARS" | "USD-BRL";
+export type Corridor = "USD-ARS" | "USD-BRL" | "USD-NGN";
 
 export const WESTERN_UNION_PAGES: Record<Corridor, string> = {
   "USD-ARS": "https://www.westernunion.com/us/en/currency-converter/usd-to-ars-rate.html",
   "USD-BRL": "https://www.westernunion.com/us/en/currency-converter/usd-to-brl-rate.html",
+  "USD-NGN": "https://www.westernunion.com/us/en/currency-converter/usd-to-ngn-rate.html",
 };
 
 export interface CompetitorRate {
