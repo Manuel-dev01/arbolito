@@ -254,6 +254,6 @@ describe("copy for a wallet outside MiniPay", () => {
     const en = forWallet(miniT("en"), "en", { kind: "injected", name: "" });
     expect(en.confirmMP).toBe("Confirm in your wallet");
     expect(en.walletName).toBe("browser wallet");
-    for (const d of [es, pt, en]) for (const [k, v] of Object.entries(d)) if (typeof v === "string" && !["copyAppLink", "handoffNote", "noMpTitle", "noMpBody", "noMp1", "noMp2", "noMp3", "openMP", "lookupOk", "lookupNo", "ctNoAddr", "fromPhone", "mpRef"].includes(k)) expect(v, k).not.toContain("MiniPay");
+    for (const d of [es, pt, en]) for (const [k, v] of Object.entries(d)) if (typeof v === "string" && !["copyAppLink", "handoffNote", "noMpTitle", "noMpBody", "noMp1", "noMp2", "noMp3", "openMP", "lookupOk", "lookupNo", "askAddrMsg", "ctNoAddr", "fromPhone", "mpRef"].includes(k)) expect(v, k).not.toContain("MiniPay");
   });
 });

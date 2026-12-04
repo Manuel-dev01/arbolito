@@ -121,7 +121,7 @@ export function SendList() {
 }
 
 export function SendAdd() {
-  const { t, lang, saveContact, setSend, go, toast, wallet } = useApp();
+  const { t, lang, saveContact, setSend, go, toast, wallet, openLink, mock } = useApp();
   // Outside MiniPay there is no picker or phone lookup: the address is how a contact is saved.
   const minipay = wallet.kind === "minipay";
   const [init] = useState(() => {
@@ -139,6 +139,13 @@ export function SendAdd() {
   // The address MiniPay's picker gave, so the form can say "Has MiniPay" while it is unchanged.
   const [pickedAddr, setPickedAddr] = useState(init?.address ?? null);
   const fromPicker = pickedAddr !== null && address === pickedAddr;
+  // No phone → address lookup exists for Mini Apps: ask the person for their address on WhatsApp.
+  const askForAddress = () => {
+    setDetails(true);
+    toast(t.toastWA);
+    const text = fill(t.askAddrMsg, { n: name.trim() ? ` ${name.trim()}` : "" });
+    if (!mock) openLink(`https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`);
+  };
   // Picking from this form fills this form. (Navigating to "send-add" from here would keep the same
   // screen mounted, so a contact handed over through `picked` would never be read.)
   const pick = async () => {
@@ -170,7 +177,14 @@ export function SendAdd() {
                 ✓ {t.lookupOk}
               </span>
             ) : phone.trim() && !address ? (
-              <span className="mp-meta">{t.lookupNo}</span>
+              <>
+                <span className="mp-meta">{t.lookupNo}</span>
+                {phone.replace(/\D/g, "").length >= 8 ? (
+                  <button type="button" className="mp-link inline" style={{ alignSelf: "flex-start", minHeight: 44 }} onClick={askForAddress}>
+                    {t.askAddr}
+                  </button>
+                ) : null}
+              </>
             ) : null}
           </label>
         ) : null}
