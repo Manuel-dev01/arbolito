@@ -121,7 +121,10 @@ export async function payPayday(d: AgentPayDeps, account: Address, payees: reado
   const out: PayOutcome[] = [];
   for (const [i, payee] of payees.entries()) {
     const f = fills[i];
-    out.push(f && f.to === payee.to ? await payOne(d, account, payee, f, lang) : { status: "skipped", why: "no price for this one" });
+    const o: PayOutcome = f && f.to === payee.to ? await payOne(d, account, payee, f, lang) : { status: "skipped", why: "no price for this one" };
+    // payOne logs only once something was staged; the reason a payee was left unpaid goes in the log too.
+    if ("why" in o) d.log(`[agent-pay] ${account.slice(0, 8)} → ${payee.to}: not paid (${o.why})`);
+    out.push(o);
   }
   return out;
 }
