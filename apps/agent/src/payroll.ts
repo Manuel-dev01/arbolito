@@ -27,6 +27,8 @@ import { getServices } from "./services";
 
 /** With the rules runner's, so a tick wakes the database once. */
 const TICK_MS = 15 * 60_000;
+/** How long Textile holds a firm quote's amount against the taker, plus margin (see the tick). */
+const GUARD_QUOTE_HOLD_MS = 75_000;
 /** A payday found later than this (the bot was down) is skipped, not announced days late. */
 const LATE_MS = 24 * 3_600_000;
 const QUOTE_TRIES = 3;
@@ -316,8 +318,15 @@ export function startPayrollRunner(api: Api): () => void {
     if (busy) return;
     busy = true;
     try {
+      let guardQuoted = false;
       for (const rule of await duePayrolls(s.db, new Date())) {
+        // Every "pay for me" payday quotes Textile with the same taker, the guard, and Textile holds a firm
+        // quote's amount against the taker until it expires (~60 s): the next payday's quote right after
+        // is refused (400, 2026-12-05). Paydays that the agent pays go one per minute and a quarter.
+        const autopay = !!deps.pay && (rule.params as { autopay?: unknown } | null)?.autopay === true;
+        if (autopay && guardQuoted) await deps.sleep(GUARD_QUOTE_HOLD_MS);
         const done = await runPayday(deps, rule).catch((e: unknown) => `failed: ${(e as Error).message}`);
+        if (autopay) guardQuoted = true;
         log(`[payroll] ${rule.id.slice(0, 8)}: ${done}`);
       }
     } catch (e) {
