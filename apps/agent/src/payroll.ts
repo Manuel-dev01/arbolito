@@ -18,7 +18,7 @@ import { BroadcastError, encodePayGuardStage, encodePayGuardUnstage, log, makeWa
 import { takerControlNonce } from "@arbolito/router";
 import { payPayday, type AgentPayDeps, type PayOutcome } from "./agent-payouts";
 import { withOperator } from "./operator-lock";
-import { claimRun, duePayrolls, finishRun, receiptRowsByTaker, setNextRun, stopRule, users, type RuleRow } from "@arbolito/db";
+import { DbLedger, claimRun, duePayrolls, finishRun, receiptRowsByTaker, setNextRun, stopRule, users, type RuleRow } from "@arbolito/db";
 import { PAYROLL_SYMS, PayrollParams, nextPayday, payrollTrigger, peopleCount, pricesPast, ratesOf, type PayrollFill, type PayrollPayee, type PayrollSym, type PriceMove } from "@arbolito/rules";
 import { MiniAppApiError, type MiniAppClient } from "./api";
 import type { Lang } from "./i18n";
@@ -249,7 +249,8 @@ export function agentPayDeps(s: ReturnType<typeof getServices>): AgentPayDeps | 
         const tip = await s.chain.estimateMaxPriorityFeePerGas();
         const base = block.baseFeePerGas ?? (await s.chain.getGasPrice());
         // The payer's own money, bounded by their onchain limits: the guard's caps apply, not ours.
-        const res = await withOperator(() => sendGuarded({ mode: "live", live: true, publicClient: s.chain, walletClient, to: guard, data, usdMicros: 0n, purpose, caps: NO_CAP, ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }) }));
+        // The database ledger, as for rules: without one sendGuarded writes a local file, and the bot's container can't.
+        const res = await withOperator(() => sendGuarded({ mode: "live", live: true, publicClient: s.chain, walletClient, to: guard, data, usdMicros: 0n, purpose, ledger: new DbLedger(s.db, operator.address), caps: NO_CAP, ...(feeCurrency ? { feeCurrency } : { fees: { maxFeePerGas: (base * 5n) / 4n + tip, maxPriorityFeePerGas: tip } }) }));
         return { ok: true, hash: res.hash };
       } catch (e) {
         if (e instanceof BroadcastError) return { ok: false, hash: e.hash, outcome: e.outcome, error: e.message };
