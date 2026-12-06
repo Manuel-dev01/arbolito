@@ -73,7 +73,7 @@ Update at the end of every work block: what shipped, what's blocked, what's next
   - Sun 6 Dec: Isaiah's weekly payday, US$ 3.50 → ₦5,102.41. [Fill](https://celoscan.io/tx/0xe285fb5ba90139f176f08fac2a327d564621088b39fca5c856987d466b44945a), [receipt](https://arbolito-livid.vercel.app/r/c14392a8-24a9-45c5-b812-78f9ccb672db).
   - Both receipts were confirmed by Chainstack through buy (the outside check).
 - **Named users:** Isaiah, Dami and Joseph, in Akure, Nigeria (from the founder). In the README and the Loops draft.
-- **Edition-2 numbers (live /metrics, 6 Dec):** 9 tagged Textile conversions, 4 independent payers, 3 repeat payers, US$ 23.90.
+- **Edition-2 numbers (live /metrics, 6 Dec):** 9 tagged Textile conversions, 4 independent payers, 3 repeat payers, 6 people paid in local currency, US$ 23.90. The payee tile now shows everyone the app paid in local currency (any route, any payer), with the track-rule count under it.
 - **Submission package:** an X thread on how the agent pays on Textile ([post](https://x.com/arbolitoo_/status/2129246674765984010)). A 2:17 edition-2 video cut (the founder adds the voiceover and uploads). The Loops update is drafted (payTo `0x7e03…6c3c`, 41 buy transactions, the X post, named users, track details), not confirmed.
 - **Found:**
   - A payment the guard refuses after `stage` still counts against the payer's day cap: `unstage` returns the dollars, not the cap. A payday moved past 00:00 UTC to get a fresh day was then held anyway, because there was no naira price at 00:15 UTC. Refunding the cap on `unstage` needs a new guard contract, so it waits until after the hackathon.

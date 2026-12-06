@@ -111,7 +111,7 @@ Neither payer signed the payment. The agent priced the payday, found it within t
 | Local stablecoins paid to people outside the team | ✅ Payouts in naira and pesos since 4 Dec: a batch of ₦1,448.90 and ARS 1,743.39 from one review, an exact ₦7,000, and the agent's two paydays above. Every counted one is on [/metrics](https://arbolito-livid.vercel.app/metrics#edition-2) with its transaction |
 | ERC-8004 identity | ✅ [agentId 9976](https://8004scan.io/agents/celo/9976), owned by the agent wallet `0x7e03…6c3c` |
 | Named user | ✅ Isaiah, Dami and Joseph, in Akure, Nigeria. Isaiah pays a payee in naira every week and turned on *Pay for me*; the agent paid that payday on 6 Dec. Dami is paid in naira (the agent paid Dami on 5 Dec) and also changes dollars to naira directly. Joseph is paid US$ 2 a week in Argentine pesos (wARS) on a scheduled payday |
-| Track numbers (6 Dec) | 9 tagged Textile conversions, 4 independent payers, 3 of them repeat payers, US$ 23.90 in volume ([/metrics#edition-2](https://arbolito-livid.vercel.app/metrics#edition-2), live) |
+| Track numbers (6 Dec) | 9 tagged Textile conversions, 4 independent payers, 3 of them repeat payers, 6 people paid in local currency, US$ 23.90 in volume ([/metrics#edition-2](https://arbolito-livid.vercel.app/metrics#edition-2), live) |
 
 ### How to verify it
 1. **The fill is real.** Open the [receipt](https://arbolito-livid.vercel.app/r/b49c8dd4-d4bc-4f52-aca5-a888ae1237a2): your browser recomputes its hash, checks the anchor, and checks what Textile's contract delivered.
