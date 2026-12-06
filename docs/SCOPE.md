@@ -33,7 +33,7 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 | Named users | ✅ Isaiah, Dami and Joseph, in Akure, Nigeria (in the README and the Loops draft) |
 | AskBots: offline default tests; public agent endpoint list; explicit build-from-20-Nov README note | ✅ live (`9501030`). Crawler 403 needs the founder's Firewall logs |
 | Guard permission expiry: five-day Account notice, three-day bot notice, expiry dates, en/es/pt renewal guidance | ✅ live (`9501030`) |
-| Loops entry for edition 2: payTo, buy hashes, X post, named users, track details | 🟡 👤 draft ready with the video; waits for the founder's confirm |
+| Loops entry for edition 2: payTo, buy hashes, X post, named users, track details | ✅ submitted 6 Dec (founder's confirm), with the video |
 | Edition-2 demo video (2:17, the agent's paydays, receipts, outside check, metrics) | ✅ [on YouTube](https://youtu.be/K3FQAqvzhw8), linked from the README |
 | AskBots review (24 Nov, 4 Dec) | 👤 |
 
