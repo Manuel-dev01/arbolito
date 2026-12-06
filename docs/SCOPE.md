@@ -4,7 +4,7 @@ The one place to see what's done, what's next and what's left, mapped to how eac
 judged (docs/08-judging-criteria.md). Updated at the end of every work block, alongside the
 STATUS.md log.
 
-**Edition 1 deadline:** Nov 9, 2026, 09:00 UTC (won 1st, Textile FX). **Edition 2** (Agents Open for Business, Stablecoin Corridors) closes **Dec 7, 2026, 09:00 GMT**. **Last updated:** 2026-11-30.
+**Edition 1 deadline:** Nov 9, 2026, 09:00 UTC (won 1st, Textile FX). **Edition 2** (Agents Open for Business, Stablecoin Corridors) closes **Dec 7, 2026, 09:00 GMT**. **Last updated:** 2026-12-06.
 
 Legend: ✅ done and live · 🟡 partly done · ⬜ not started · ➖ dropped · 👤 needs the founder (a decision, an approval, money or an account)
 
@@ -16,23 +16,26 @@ Track rules: a tagged Textile FX taker conversion in the product flow; local-sta
 | Item | State |
 |---|---|
 | User and agent txs tagged with the edition-2 code `celo_0acfe36b6ea3` and edition 1's (`ATTRIBUTION_CODE` is a list). x402 carries the first code only; the desk keeps edition 1's | ✅ live on Vercel and arbolito-bot |
-| Nigerian naira (cNGN) for users: hold, convert and send; Textile only; ₦ references | ✅ first mainnet conversion 2026-11-23; a payout to a payee is fork-rehearsed only |
+| Nigerian naira (cNGN) for users: hold, convert and send; Textile only; ₦ references | ✅ first mainnet conversion 2026-11-23; payouts to payees since 4 Dec |
 | Payouts to a payee in cNGN, wARS or wBRL: Textile firm fill, then the exact amount forwarded; the receipt names the payee | ✅ (send to a contact) |
 | Self-trade guard: a team wallet never takes a fill from our own desk; own-desk fills are left out of the counts | ✅ |
 | /metrics edition-2 view: tagged Textile taker conversions in the listed corridors, by wallets outside the team; a wallet we once sent tokens to counts only when it spends a token we never sent it (per token, one hop: Joseph, paid wARS by a rule, counts when he sends his own USD₮); payees we ever sent tokens to never count | ✅ live |
-| Pay an exact local amount ("₦75,000"), cNGN and wCOP | 🟡 live, fork-rehearsed; no real payout yet |
+| Pay an exact local amount ("₦75,000"), cNGN and wCOP | ✅ live; first real one 4 Dec (an exact ₦7,000) |
 | CBN official USD/NGN on receipts, under its own date | ✅ live |
-| Batch payouts (many payees, one review, a receipt each) and a payout statement at `/payouts/<id>` (link and PDF) | 🟡 live; no real payout yet |
-| Scheduled payroll ("every Friday pay these 5") with fresh Textile quotes, held past a tolerance | 🟡 live; no real payday yet |
-| “Pay for me”: the agent pays a ready payday itself on Textile FX through ArbolitoPayGuard (the guard is the taker), within the payer's onchain limits | 🟡 live: guard [deployed](https://celoscan.io/address/0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4) 30 Nov, agent payouts on in the bot; no agent payout yet |
+| Batch payouts (many payees, one review, a receipt each) and a payout statement at `/payouts/<id>` (link and PDF) | ✅ live; first real batch 4 Dec (₦1,448.90 and ARS 1,743.39, one review) |
+| Scheduled payroll ("every Friday pay these 5") with fresh Textile quotes, held past a tolerance | ✅ live; first paydays paid 5 and 6 Dec; Joseph's wARS payday runs Mon 7 Dec 08:00 UTC |
+| “Pay for me”: the agent pays a ready payday itself on Textile FX through ArbolitoPayGuard (the guard is the taker), within the payer's onchain limits | ✅ live: guard [deployed](https://celoscan.io/address/0xd22D0B2DAb46f7936FC2893f4C86039524b44Df4) 30 Nov; first agent payouts on mainnet: [5 Dec](https://arbolito-livid.vercel.app/r/3d8dfe03-d272-416d-9d7c-821a74a2e20e) (US$ 4 → ₦5,811.86, to Dami) and [6 Dec](https://arbolito-livid.vercel.app/r/c14392a8-24a9-45c5-b812-78f9ccb672db) (Isaiah's payday, US$ 3.50 → ₦5,102.41). Fixes from those runs: database ledger for the bot (`e2e59e2`), paydays 75 s apart so the guard's quotes don't collide (`d4bbe6d`), a logged reason for every unpaid payee (`64d880c`) |
+| Guard: `unstage` refunds the day cap, so a refused payment doesn't use up the payer's day | ⬜ needs a new guard contract; after the hackathon |
 | The chat drafts a payout (“pay Ada ₦5,000 and Chinedu 10 dollars”) and opens the batch review | ✅ live (30 Nov) |
 | Payments to people prefer Textile FX within 0.10% of the best route | ✅ live (30 Nov) |
 | Monthly sends the agent runs try Textile FX first (through ArbolitoPayGuard when *Pay for me* covers the contact), Uniswap otherwise; every rule run writes a receipt naming the payee | ✅ live (2 Dec, `4e9da21`); first rule receipt backfilled ([Joseph, 1 Dec](https://arbolito-livid.vercel.app/r/85b6f7d2-e58b-41cd-9076-ab124a3a3fdd)); no send paid on Textile yet |
 | Wallets outside MiniPay: MetaMask, Rabby or any Celo wallet connects with a button (switches to Celo, refuses contract accounts, fees in CELO) | ✅ live (2 Dec); connect checked on production, first real transaction from such a wallet still to come |
-| Named users: one in Nigeria, one in LatAm, with consent | 👤 |
+| Named users | ✅ Isaiah, Dami and Joseph, in Akure, Nigeria (in the README and the Loops draft) |
 | AskBots: offline default tests; public agent endpoint list; explicit build-from-20-Nov README note | ✅ live (`9501030`). Crawler 403 needs the founder's Firewall logs |
 | Guard permission expiry: five-day Account notice, three-day bot notice, expiry dates, en/es/pt renewal guidance | ✅ live (`9501030`) |
-| Loops project for edition 2, then AskBots review (24 Nov, 4 Dec) | 👤 |
+| Loops entry for edition 2: payTo, buy hashes, X post, named users, track details | 🟡 👤 draft ready; waits for the edition-2 video link and the founder's confirm |
+| Edition-2 demo video (2:17, the agent's paydays, receipts, outside check, metrics) | 🟡 👤 cut ready; founder adds the voiceover and uploads |
+| AskBots review (24 Nov, 4 Dec) | 👤 |
 
 ## MiniPay chat and demo fixes (2026-11-05)
 - ✅ Saved-contact lookup and recipient-bound send drafts in MiniPay chat, with an explicit review before confirmation. “All” leaves the dollar network-fee reserve. Exact tokens and contact labels persist through the send flow.

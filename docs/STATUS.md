@@ -63,6 +63,23 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-06: the agent's first paydays on mainnet; named users; submission package
+- **Shipped (pushed, Vercel and arbolito-bot deployed):**
+  - `e2e59e2`: *Pay for me* sends record in the database ledger. Without one, `sendGuarded` wrote a local file, which the bot's container can't (`EACCES mkdir /app/.arbolito`).
+  - `d4bbe6d`: the runner pays *Pay for me* paydays at least 75 s apart. Textile holds a firm quote's amount against its taker for about a minute, and every such payday has the same taker (the guard), so the second quote was refused (400).
+  - `64d880c`: every payee left unpaid is logged with the reason.
+- **First agent payouts through ArbolitoPayGuard** (Textile FX firm quotes, taker = the guard, no signature from the payer):
+  - Sat 5 Dec: US$ 4 → ₦5,811.86 to Dami. [Fill](https://celoscan.io/tx/0x2604f854827e930da659a9f67a02bd7415d9d0d8d35f4e4374ffd1041067cbaf), [receipt](https://arbolito-livid.vercel.app/r/3d8dfe03-d272-416d-9d7c-821a74a2e20e).
+  - Sun 6 Dec: Isaiah's weekly payday, US$ 3.50 → ₦5,102.41. [Fill](https://celoscan.io/tx/0xe285fb5ba90139f176f08fac2a327d564621088b39fca5c856987d466b44945a), [receipt](https://arbolito-livid.vercel.app/r/c14392a8-24a9-45c5-b812-78f9ccb672db).
+  - Both receipts were confirmed by Chainstack through buy (the outside check).
+- **Named users:** Isaiah, Dami and Joseph, in Akure, Nigeria (from the founder). In the README and the Loops draft.
+- **Edition-2 numbers (live /metrics, 6 Dec):** 9 tagged Textile conversions, 4 independent payers, 3 repeat payers, US$ 23.90.
+- **Submission package:** an X thread on how the agent pays on Textile ([post](https://x.com/arbolitoo_/status/2129246674765984010)). A 2:17 edition-2 video cut (the founder adds the voiceover and uploads). The Loops update is drafted (payTo `0x7e03…6c3c`, 41 buy transactions, the X post, named users, track details), not confirmed.
+- **Found:**
+  - A payment the guard refuses after `stage` still counts against the payer's day cap: `unstage` returns the dollars, not the cap. A payday moved past 00:00 UTC to get a fresh day was then held anyway, because there was no naira price at 00:15 UTC. Refunding the cap on `unstage` needs a new guard contract, so it waits until after the hackathon.
+  - The founder's own *Pay for me* payday hasn't paid yet. Next run: 12 Dec 08:00 UTC.
+- **Next:** Joseph's wARS payday, Mon 7 Dec 08:00 UTC. The video link goes into the README and the Loops entry, which is submitted before 7 Dec 09:00 GMT once the founder confirms.
+
 ### 2026-12-04 (evening): an outside check per receipt; naira vs Western Union; pay-for-me rehearsal
 - **Shipped:** migration 0010 applied; pushed `8f44916..56ea965` (Vercel and arbolito-bot deployed); `AGENT_BUYS=live`, `AGENT_BUYS_MAX_USD=10` on arbolito-bot. First run: 5 receipts confirmed by Chainstack, US$ 0.01 each, shown on the receipt pages. CeloFX refused its purchase on its side ("Invalid chain: 42220" from its settler); nothing moved (ledger released, USDC unchanged).
 - **Built:**
