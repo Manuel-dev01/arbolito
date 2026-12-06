@@ -15,7 +15,7 @@ Entered in **Celo · Agents Open for Business**, Stablecoin Corridors (Textile F
 
 | | Link |
 |---|---|
-| Demo video | [4-minute walkthrough on YouTube](https://youtu.be/lB6YraoRJ7g) (edition 1; the edition-2 video is coming) |
+| Demo video | [Edition 2 on YouTube](https://youtu.be/K3FQAqvzhw8) (2:17): the chat, pay several people, *Pay for me*, the agent's paydays and their receipts, the outside check, the metrics. Edition 1: [4-minute walkthrough](https://youtu.be/lB6YraoRJ7g) |
 | Website | [arbolito-livid.vercel.app](https://arbolito-livid.vercel.app) |
 | Mini App | Built for MiniPay (Discover listing pending), and it also connects MetaMask, Rabby or any Celo wallet in a browser. Open `https://arbolito-livid.vercel.app/app` in MiniPay or in your wallet's browser, or try the demo at [`/app?mock=1`](https://arbolito-livid.vercel.app/app?mock=1) |
 | Telegram | [@arbolitoo_bot](https://t.me/arbolitoo_bot) (open to everyone) |
