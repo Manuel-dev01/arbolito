@@ -93,13 +93,14 @@ export default async function MetricsPage({ searchParams }: Props) {
           {[
             { k: te.conversions, v: String(e2.conversions.length), href: "#e2-list" },
             { k: te.payers, v: String(e2.payers.length), href: "#e2-list" },
-            { k: te.recipients, v: String(e2.recipients.length), href: "#e2-list" },
+            { k: te.recipients, v: String(e2.paid.length), s: te.recipientsRule(e2.recipients.length), href: "#e2-list" },
             { k: te.repeat, v: String(e2.repeatPayers), href: "#e2-list" },
             { k: te.volume, v: usd(e2.totalUsdMicros), href: "#e2-corridors" },
           ].map((b) => (
             <a key={b.k} className="big" href={b.href}>
               <span className="big-k">{b.k}</span>
               <span className="big-v">{b.v}</span>
+              {"s" in b && b.s ? <span className="big-s">{b.s}</span> : null}
             </a>
           ))}
         </div>

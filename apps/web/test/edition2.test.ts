@@ -109,6 +109,24 @@ describe("edition 2 metrics", () => {
     expect([m.conversions.length, m.recipients.length]).toEqual([1, 0]);
   });
 
+  it("counts everyone paid in local currency, whatever the track's rule leaves out", () => {
+    const funded = fundedWallets(`${PAYER2}:${TOKENS.USDT.address},${ADA}`);
+    const m = computeEdition2(
+      [
+        rec({ recipient: ADA }), // a payee we funded
+        rec({ recipient: TEAM_WALLETS.ops }), // a team wallet as payee
+        rec({ taker: PAYER2, recipient: ADA }), // a payer we funded
+        rec({ venue: "uniswap_v3", recipient: PAYER2 }), // not Textile
+        rec({ recipient: PAYER }), // to themselves: a change, not a payment
+        rec({ to: "USDC", recipient: PAYER2 }), // dollars, not local currency
+        rec({ codes: ["celo_e054d92430a5"], recipient: PAYER2 }), // without the edition's tag
+      ],
+      { team, funded },
+    );
+    expect(m.recipients).toEqual([]);
+    expect(m.paid.map((p) => [p.address, p.ids.length]).sort()).toEqual([[ADA, 2], [PAYER2, 1], [TEAM_WALLETS.ops.toLowerCase(), 1]].sort());
+  });
+
   it("reads FUNDED_WALLETS entries with and without tokens", () => {
     const w = TOKENS.wARS.address.toLowerCase(), u = TOKENS.USDT.address.toLowerCase();
     const f = fundedWallets(` ${PAYER}:${TOKENS.wARS.address},${PAYER}:${TOKENS.USDT.address},${PAYER2},${PAYER2}:${w},nope,${ADA}:bad `);

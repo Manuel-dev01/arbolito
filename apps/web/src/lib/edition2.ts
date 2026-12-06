@@ -58,6 +58,8 @@ export interface Edition2 {
   payers: { address: string; ids: string[] }[];
   /** Payees outside the team, never funded by it, who received local currency (a send's recipient). */
   recipients: { address: string; ids: string[] }[];
+  /** Everyone Arbolito paid in local currency (a send's recipient other than the payer), on any route, by any payer: no exclusions beyond the edition's tag. */
+  paid: { address: string; ids: string[] }[];
   repeatPayers: number;
   totalUsdMicros: bigint;
   /** Every exclusion, by reason. */
@@ -97,10 +99,11 @@ function fundedWith(funded: ReadonlySet<string> | FundedWallets, wallet: string,
 export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet<string>; funded?: ReadonlySet<string> | FundedWallets; since?: string }): Edition2 {
   const { team, funded = new Set<string>(), since = EDITION2_SINCE } = o;
   const independent = (a: string) => !team.has(a) && !funded.has(a);
-  const out: Edition2 = { conversions: [], byCorridor: [], payers: [], recipients: [], repeatPayers: 0, totalUsdMicros: 0n, excludedCounts: {}, excluded: [] };
+  const out: Edition2 = { conversions: [], byCorridor: [], payers: [], recipients: [], paid: [], repeatPayers: 0, totalUsdMicros: 0n, excludedCounts: {}, excluded: [] };
   const corridors = new Map<string, Edition2["byCorridor"][number]>();
   const payers = new Map<string, { address: string; ids: string[] }>();
   const recipients = new Map<string, { address: string; ids: string[] }>();
+  const paid = new Map<string, { address: string; ids: string[] }>();
 
   for (const r of records) {
     const b = r.bundle;
@@ -114,6 +117,12 @@ export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet
       continue;
     }
     const taker = b.request.taker.toLowerCase();
+    const to = b.request.recipient ? b.request.recipient.toLowerCase() : null;
+    if (to && to !== taker && isLocal(tokenRef(b.request.tokenOut)) && BigInt(b.execution.amountOut) > 0n) {
+      const q = paid.get(to) ?? { address: to, ids: [] };
+      q.ids.push(r.id);
+      paid.set(to, q);
+    }
     if (team.has(taker)) {
       exclude("team_taker", isPublicTeamWallet(taker));
       continue;
@@ -180,6 +189,7 @@ export function computeEdition2(records: ReceiptRecord[], o: { team: ReadonlySet
   out.byCorridor = [...corridors.values()].sort((a, b) => b.count - a.count);
   out.payers = [...payers.values()];
   out.recipients = [...recipients.values()];
+  out.paid = [...paid.values()];
   out.repeatPayers = out.payers.filter((p) => p.ids.length >= 2).length;
   return out;
 }
