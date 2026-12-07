@@ -63,6 +63,11 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-07: Joseph's first wARS payday, paid by the agent
+- 08:08 UTC: the agent paid Joseph's weekly payday through ArbolitoPayGuard on Textile FX, US$ 2 → ARS 3,540.35 (wARS). [Fill](https://celoscan.io/tx/0x1e6e3be1d9eff074247196d3a3d3ccbe4fe6077bd0ea102931a45d05e47f69ce), [receipt](https://arbolito-livid.vercel.app/r/e8e83e33-86d5-47fa-a475-480217fdef00). Tagged with both codes; the payer got the Telegram notice with the receipt. Third agent payday, first in pesos.
+- Loops demo URL is now the live `/app` (founder's confirm).
+- Found: the Western Union reader stopped on 5 Dec (a buy payment with no recorded outcome, 22:59 UTC); it holds until that payment is checked and marked. No effect on payouts.
+
 ### 2026-12-06: the agent's first paydays on mainnet; named users; submission package
 - **Shipped (pushed, Vercel and arbolito-bot deployed):**
   - `e2e59e2`: *Pay for me* sends record in the database ledger. Without one, `sendGuarded` wrote a local file, which the bot's container can't (`EACCES mkdir /app/.arbolito`).
