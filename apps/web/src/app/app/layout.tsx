@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   title: "Arbolito",
   description: "Cambiá y mandá pesos, reales, nairas y dólares desde MiniPay, al mejor precio y con comprobante.",
   robots: { index: false },
+  // Page translators rewrite the DOM under React and crash it mid-payment (see MiniApp's translate="no").
+  other: { google: "notranslate" },
 };
 
 // viewport-fit=cover so env(safe-area-inset-*) works under notches and the gesture bar.

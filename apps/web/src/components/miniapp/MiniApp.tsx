@@ -323,6 +323,11 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
     else root.dataset.theme = theme;
   }, [theme]);
 
+  // The root layout is always lang="es"; say what the app really shows, so browsers don't offer to translate it.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   // ── Data ──
   const refreshBalances = useCallback(async () => {
     if (!ready) return;
@@ -1099,10 +1104,12 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
   }, [ready, lang, go, runQuote, setCh, showError]);
 
   // ── Render ──
-  if (env.phase === "boot") return <div className="mp-root" aria-busy="true" />;
+  // translate="no": a browser translator swaps the text nodes React holds, and the next update (the
+  // spinner on "Confirm in MetaMask") then throws mid-payment. The app has its own languages.
+  if (env.phase === "boot") return <div className="mp-root notranslate" translate="no" aria-busy="true" />;
   if (env.phase === "no-minipay" || env.phase === "conn-fail")
     return (
-      <div className="mp-root">
+      <div className="mp-root notranslate" translate="no">
         <div className="mp-app" lang={lang}>
           <Gate kind={env.phase} t={t} linkCode={mode === "link" ? codeFromUrl() : null} onRetry={() => { setEnv({ phase: "boot" }); void boot(); }} onConnect={env.phase === "no-minipay" ? connect : undefined} />
         </div>
@@ -1235,7 +1242,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
 
   return (
     <AppContext.Provider value={app}>
-      <div className="mp-root">
+      <div className="mp-root notranslate" translate="no">
         <div className="mp-app" lang={lang === "es" ? "es-AR" : lang === "pt" ? "pt-BR" : "en"}>
           {mode === "link" ? (
             <LinkScreen />

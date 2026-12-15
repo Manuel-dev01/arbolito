@@ -63,6 +63,11 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-15: a translated page crashed the app at "Confirm in MetaMask"
+- **What happened:** during the Celo Builder Showcase, the app showed Next's "This page couldn't load" after Confirm in MetaMask. The USDT approval landed (14:30:39 UTC), the swap was never sent, and no dollars were spent on that change.
+- **Cause:** Google Translate replaces the text nodes React holds. The next update (the spinner on the Confirm button) throws `insertBefore`/`removeChild`. Reproduced on production in mock mode, with and without simulated translation.
+- **Fix:** `/app` opts out of page translation (`translate="no"`, the `google: notranslate` meta tag) and sets the page language to the one shown. New `app/app/error.tsx` replaces Next's generic screen and says to check receipts and the wallet before trying again.
+- **Checked:** type-check, 325 web tests, production build, and the same simulated-translation run on the fixed build (chat and change flows both finish). Not checked: a real MetaMask payment in Chrome on the fixed build.
 ### 2026-12-07: Joseph's first wARS payday, paid by the agent
 - 08:08 UTC: the agent paid Joseph's weekly payday through ArbolitoPayGuard on Textile FX, US$ 2 → ARS 3,540.35 (wARS). [Fill](https://celoscan.io/tx/0x1e6e3be1d9eff074247196d3a3d3ccbe4fe6077bd0ea102931a45d05e47f69ce), [receipt](https://arbolito-livid.vercel.app/r/e8e83e33-86d5-47fa-a475-480217fdef00). Tagged with both codes; the payer got the Telegram notice with the receipt. Third agent payday, first in pesos.
 - Loops demo URL is now the live `/app` (founder's confirm).
