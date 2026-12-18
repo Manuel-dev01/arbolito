@@ -63,6 +63,14 @@ Update at the end of every work block: what shipped, what's blocked, what's next
 | x402 permit2 assets seller config | open | Builder-code extension: see 04-reference | Phase 3 |
 
 ## Log
+### 2026-12-16: desk money withdrawn, desk restarted on 50 USDT; /desk counts withdrawals
+- **Withdrawal (founder-approved, sent by the founder):** 2026-12-15 20:48 UTC, 101.150253 USDT, 14.984047 USA₮, 18,456.795 wARS, 118.124 wBRL and 28,336.2 wCOP (about US$ 155.22) from the desk to the founder's wallet. All five confirmed onchain (blocks 85466959 to 85466967). New `pnpm desk:withdraw`: plan by default, founder's address only, refuses while the desk quotes.
+- **Desk quoting was off** from 2026-12-15 20:27 to 2026-12-16 15:41 UTC (`DESK_STITCH_BIN` emptied on Railway). The price feed stayed up: rates over x402, the peso guardian and /desk use it.
+- **Restarted by the founder on a smaller float:** [50 USDT](https://celoscan.io/tx/0xe19c54236fcfeb480bf7723a855f1ef8bd43cc20c9df12e91de0430ac3cf4250), Permit2 approvals renewed (160,000 wARS, 300 wBRL), Stitch back on. Textile accepted the maker session at 15:41:36 UTC; all six pairs bid, and each sells once it has bought some. Stitch caps every quote at the wallet's balance less its open quotes, so the caps didn't need to change.
+- **/desk was wrong after that:** it showed a result of −US$ 158.81 and corridors as "Quoting". Now the result counts what was taken out (−US$ 3.59), pairs read "Price only" while quoting is off, and those hours count as not quoting. `desk_state` over MCP and A2A gains `quoting`.
+- **Found:** the desk's Permit2 approvals for wARS (0.63) and wBRL (0.0006) are spent, so it could buy them but not sell them. Their last sales: 25 Nov (wARS), 4 Dec (wBRL). Both renewed on 16 Dec.
+- **Totals at switch-off:** 176 fills, US$ 1,167.64, 35 counterparty wallets, 919 RFQs won, spread +US$ 0.04.
+
 ### 2026-12-15: a translated page crashed the app at "Confirm in MetaMask"
 - **What happened:** during the Celo Builder Showcase, the app showed Next's "This page couldn't load" after Confirm in MetaMask. The USDT approval landed (14:30:39 UTC), the swap was never sent, and no dollars were spent on that change.
 - **Cause:** Google Translate replaces the text nodes React holds. The next update (the spinner on the Confirm button) throws `insertBefore`/`removeChild`. Reproduced on production in mock mode, with and without simulated translation.

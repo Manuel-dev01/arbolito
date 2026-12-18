@@ -3,7 +3,7 @@ import { z } from "zod";
 import { bundleHash } from "@arbolito/proof";
 import { SYMBOLS } from "./miniapp/contract";
 import { getReceiptCached, verifyReceipt } from "./cached";
-import { loadDesk, loadFiatRates } from "./desk";
+import { deskQuoting, loadDesk, loadFiatRates } from "./desk";
 
 /**
  * Arbolito's MCP server (streamable HTTP at /api/mcp). Free tools read what Arbolito already
@@ -66,6 +66,7 @@ export function createMcpServer(origin: string, publicUrl = origin): McpServer {
     async () => {
       const d = await loadDesk();
       return json({
+        quoting: deskQuoting(d.feed),
         corridors: d.feed?.corridors.map((c) => ({ pair: c.pair, live: c.params.live ?? true, served: c.served, lastDecision: c.decisions.at(-1)?.action ?? null })) ?? null,
         fills: d.stats.fills,
         volumeUsdMicros: d.stats.volumeMicros,

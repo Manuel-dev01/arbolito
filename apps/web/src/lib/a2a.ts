@@ -1,7 +1,7 @@
 import { isAddress, type Address } from "viem";
 import { bundleHash } from "@arbolito/proof";
 import { getReceiptCached, verifyReceipt } from "./cached";
-import { loadDesk, loadFiatRates } from "./desk";
+import { deskQuoting, loadDesk, loadFiatRates } from "./desk";
 import { chatTurn } from "./miniapp/server/chat";
 import { getDeps } from "./miniapp/server/deps";
 import { ApiFailure } from "./miniapp/server/errors";
@@ -70,7 +70,7 @@ async function runSkill(base: string, d: Record<string, unknown>): Promise<Part[
       return [{ kind: "data", data: { localPerUsd: await loadFiatRates(), at: new Date().toISOString() } }];
     case "desk_state": {
       const desk = await loadDesk();
-      return [{ kind: "data", data: { corridors: desk.feed?.corridors.map((c) => ({ pair: c.pair, served: c.served })) ?? null, fills: desk.stats.fills, volumeUsdMicros: desk.stats.volumeMicros } }];
+      return [{ kind: "data", data: { quoting: deskQuoting(desk.feed), corridors: desk.feed?.corridors.map((c) => ({ pair: c.pair, served: c.served })) ?? null, fills: desk.stats.fills, volumeUsdMicros: desk.stats.volumeMicros } }];
     }
     case "verify_receipt": {
       const id = String(d.id ?? "");

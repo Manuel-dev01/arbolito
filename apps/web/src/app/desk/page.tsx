@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { TOKENS, txUrl } from "@arbolito/config";
 import { Display, ExtLink, Shell } from "../../components/public/shell";
 import { getLang, LOCALE, messages, withLang } from "../../i18n/messages";
-import { DESK_CAPITAL_MICROS, loadDesk, type FeedCorridor } from "../../lib/desk";
+import { DESK_CAPITAL_MICROS, DESK_WITHDRAWN_MICROS, deskQuoting, deskResult, loadDesk, type FeedCorridor } from "../../lib/desk";
 import { formatBps, formatFixed, formatMoney, shortHex, type Locale } from "../../lib/format";
 
 const PAIR_LABEL: Record<string, string> = {
@@ -67,7 +67,7 @@ function holdReason(reason: string, lang: ReturnType<typeof getLang>): string {
 
 const pct = (x: number, locale: Locale) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(x);
 
-function CorridorStatus({ c, lang }: { c: FeedCorridor; lang: ReturnType<typeof getLang> }) {
+function CorridorStatus({ c, lang, quoting }: { c: FeedCorridor; lang: ReturnType<typeof getLang>; quoting: boolean }) {
   const t = messages(lang).desk;
   const locale = LOCALE[lang];
   const meta = PAIRS[c.pair];
@@ -83,7 +83,7 @@ function CorridorStatus({ c, lang }: { c: FeedCorridor; lang: ReturnType<typeof 
     <div className="desk-corridor">
       <div className="desk-corridor-head">
         <b>{meta.soft} / USDT</b>
-        <span className={live ? "live-dot mono" : "mono muted"}>{live ? t.live : t.paused}</span>
+        <span className={live && quoting ? "live-dot mono" : "mono muted"}>{!live ? t.paused : quoting ? t.live : t.priceOnly}</span>
       </div>
       {!live && d.reason && (
         <p className="small muted">
@@ -101,7 +101,7 @@ function CorridorStatus({ c, lang }: { c: FeedCorridor; lang: ReturnType<typeof 
           <dt>{t.status.skew}</dt>
           <dd className="mono">{formatBps(d.skewBps ?? 0, locale)}</dd>
         </div>
-        {c.dynamic && (
+        {quoting && c.dynamic && (
           <>
             <div>
               <dt>{t.status.target}</dt>
@@ -117,7 +117,7 @@ function CorridorStatus({ c, lang }: { c: FeedCorridor; lang: ReturnType<typeof 
             </div>
           </>
         )}
-        {bidPx !== undefined && askPx !== undefined && (
+        {quoting && bidPx !== undefined && askPx !== undefined && (
           <>
             <div>
               <dt>
@@ -144,7 +144,7 @@ function CorridorStatus({ c, lang }: { c: FeedCorridor; lang: ReturnType<typeof 
 
 /**
  * Arbolito Desk, live: what the feed is quoting now (from its /state), the fills it has made on
- * Celo, inventory and P&L against the 40 USDT it was funded with (from apps/desk's ledger).
+ * Celo, inventory and P&L against what was put in and taken out (from apps/desk's ledger).
  */
 export default async function DeskPage({ searchParams }: Props) {
   const lang = getLang((await searchParams).lang);
@@ -153,7 +153,8 @@ export default async function DeskPage({ searchParams }: Props) {
   const view = await loadDesk();
   const s = view.latest;
   const nav = s?.navMicros ? BigInt(s.navMicros) : undefined;
-  const result = nav !== undefined ? nav - DESK_CAPITAL_MICROS : undefined;
+  const result = nav !== undefined ? deskResult(nav) : undefined;
+  const quoting = deskQuoting(view.feed);
   const usd = (micros: bigint, signed = false) => formatMoney(micros, 6, "USD", locale, { signed });
   const softUsd = (amount: string, decimals: number, fair: number | null) => (fair === null ? undefined : BigInt(Math.round((Number(amount) / 10 ** decimals) * fair * 1e6)));
 
@@ -169,8 +170,8 @@ export default async function DeskPage({ searchParams }: Props) {
       <div className="desk-grid">
         <section className="card desk-card" aria-labelledby="desk-status">
           <h2 id="desk-status">{t.status.t}</h2>
-          <p>{t.status.d}</p>
-          {view.feed ? view.feed.corridors.filter((c) => c.params.live !== false).map((c) => <CorridorStatus key={c.pair} c={c} lang={lang} />) : <p className="small muted">{t.unavailable}</p>}
+          <p>{view.feed && !quoting ? t.status.off : t.status.d}</p>
+          {view.feed ? view.feed.corridors.filter((c) => c.params.live !== false).map((c) => <CorridorStatus key={c.pair} c={c} lang={lang} quoting={quoting} />) : <p className="small muted">{t.unavailable}</p>}
         </section>
 
         <section className="card desk-card" aria-labelledby="desk-pnl">
@@ -184,6 +185,10 @@ export default async function DeskPage({ searchParams }: Props) {
             <div>
               <dt>{t.pnl.capital}</dt>
               <dd className="mono">{usd(DESK_CAPITAL_MICROS)}</dd>
+            </div>
+            <div>
+              <dt>{t.pnl.withdrawn}</dt>
+              <dd className="mono">{usd(DESK_WITHDRAWN_MICROS)}</dd>
             </div>
             <div>
               <dt>{t.pnl.result}</dt>

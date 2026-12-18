@@ -12,9 +12,30 @@ import { webDb } from "./data";
 /**
  * What the founder funded the desk with, micro-USD: three deposits of 40 USDT from 0x7769…a734
  * (blocks 80170952, 80313359 and 80404036; checked onchain 2026-10-20), plus 40 USDT from ops on
- * 2026-10-26. Gas CELO from ops excluded. Update with every deposit.
+ * 2026-10-26 and 50 USDT from 0x7769…a734 on 2026-12-16 (block 85534514). Gas CELO from ops
+ * excluded. Update with every deposit.
  */
-export const DESK_CAPITAL_MICROS = 160_000_000n;
+export const DESK_CAPITAL_MICROS = 210_000_000n;
+
+/**
+ * What the founder has taken back out, micro-USD at the desk's fair prices when it left: on
+ * 2026-12-15, 101.150253 USDT, 14.984047 USA₮, 18,456.795 wARS, 118.124 wBRL and 28,336.2 wCOP
+ * (blocks 85466959 to 85466967). Without it a withdrawal would read as a trading loss. Update with
+ * every withdrawal.
+ */
+export const DESK_WITHDRAWN_MICROS = 155_220_000n;
+
+/**
+ * When the desk's quoting was switched off on purpose. The feed keeps publishing prices then, and
+ * its snapshots still say "quoting", so those hours are counted as not quoting here. Set `to` when
+ * quoting is switched back on.
+ */
+export const DESK_OFF: readonly { from: string; to?: string }[] = [{ from: "2026-12-15T20:27:37Z", to: "2026-12-16T15:41:34Z" }];
+
+const switchedOff = (at: number) => DESK_OFF.some((w) => at >= Date.parse(w.from) && (!w.to || at < Date.parse(w.to)));
+
+/** Pure: what trading made or lost: what the desk holds plus what was taken out, less what was put in. */
+export const deskResult = (navMicros: bigint): bigint => navMicros + DESK_WITHDRAWN_MICROS - DESK_CAPITAL_MICROS;
 
 const DAY = 86_400_000;
 
@@ -32,10 +53,11 @@ export function uptimeFrom(rows: { at: Date; quoting: unknown }[], now: number):
     for (const [pair, live] of Object.entries(q)) {
       const a = (acc[pair] ??= { d: [0, 0], w: [0, 0] });
       a.w[1]++;
-      if (live) a.w[0]++;
+      const on = live && !switchedOff(r.at.getTime());
+      if (on) a.w[0]++;
       if (age <= DAY) {
         a.d[1]++;
-        if (live) a.d[0]++;
+        if (on) a.d[0]++;
       }
     }
   }
@@ -84,7 +106,12 @@ export interface FeedCorridor {
 export interface FeedState {
   lastTickAt: string | null;
   corridors: FeedCorridor[];
+  /** Stitch, which signs the desk's quotes. Absent while quoting is switched off; the feed still prices. */
+  stitch?: { running?: boolean };
 }
+
+/** Is the desk answering quote requests, or only publishing prices? */
+export const deskQuoting = (feed: FeedState | null): boolean => !!feed?.stitch && feed.stitch.running !== false;
 
 export interface DeskStats {
   fills: number;
@@ -156,7 +183,7 @@ const loadDb = unstable_cache(
     }));
     return { db: true, fills: fills.reverse(), latest: latest ? snap(latest) : null, stats: deskStats(fills), uptime: uptimeFrom(recent, now), rfqsWon: won?.n ?? 0 };
   },
-  ["desk-db-v2"],
+  ["desk-db-v3"],
   { revalidate: 30 },
 );
 
