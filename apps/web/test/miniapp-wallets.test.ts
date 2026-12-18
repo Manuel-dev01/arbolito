@@ -14,6 +14,7 @@ import {
   ensureCelo,
   isPlainAccount,
   legacyWalletName,
+  paysFeesInDollars,
   sendCallsInOrder,
   txLink,
   type Eip1193Provider,
@@ -155,6 +156,20 @@ describe("sending from a wallet outside MiniPay", () => {
     expect([wallet.kind, wallet.gas, wallet.name]).toEqual(["injected", "celo", "MetaMask"]);
   });
 
+  it("TokenPocket pays fees in a dollar: the USDT adapter goes out as feeCurrency, as in MiniPay", async () => {
+    const w = browserWallet();
+    const tp = { id: "injected", name: "TokenPocket", provider: Object.assign(w.provider, { isTokenPocket: true }) };
+    expect(paysFeesInDollars(tp)).toBe(true);
+    expect(paysFeesInDollars({ id: "pro.tokenpocket", name: "TP", provider: browserWallet().provider })).toBe(true);
+    expect(paysFeesInDollars({ id: "io.metamask", name: "MetaMask", provider: browserWallet().provider })).toBe(false);
+    const adapter = "0x0E2A3e05bc9A16F5292A6170456A710cb89C6f72" as const;
+    const wallet = createInjectedWallet(tp.provider, ACCOUNT, tp.name, () => adapter);
+    expect((await sendCallsInOrder([call], wallet.sender, ok)).kind).toBe("sent");
+    const sent = w.calls.find((c) => c.method === "eth_sendTransaction")!.params as Record<string, unknown>[];
+    expect(String(sent[0]!.feeCurrency).toLowerCase()).toBe(adapter.toLowerCase());
+    expect([wallet.kind, wallet.gas]).toEqual(["injected", "dollar"]);
+  });
+
   it("refusing the switch to Celo cancels: nothing is sent", async () => {
     const w = browserWallet({ chain: "0x1", refuseSwitch: true });
     const out = await sendCallsInOrder([call], createInjectedWallet(w.provider, ACCOUNT, "MetaMask").sender, ok);
@@ -242,6 +257,16 @@ describe("copy for a wallet outside MiniPay", () => {
     expect(en.ctNoAddr).toBe(miniT("en").ctNoAddr);
     const pt = forWallet(miniT("pt"), "pt", { kind: "injected", name: "Rabby" });
     expect(pt.toastMP).toBe("Abrindo o Rabby…");
+  });
+
+  it("a wallet paying fees in a dollar gets the dollar fee notes, in its own name", () => {
+    for (const lang of ["es", "pt", "en"] as const) {
+      const d = forWallet(miniT(lang), lang, { kind: "injected", name: "TokenPocket", gas: "dollar" });
+      expect(d.networkFeeNote).toContain("US$ 0");
+      expect(d.networkFeeNote).toContain("TokenPocket");
+      expect(d.networkFeeNote).not.toContain("CELO");
+      expect(d.feeReserveNote).not.toContain("CELO");
+    }
   });
 
   it("the CELO fee note still points to MiniPay inside a named wallet", () => {

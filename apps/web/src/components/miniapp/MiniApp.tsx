@@ -23,6 +23,7 @@ import {
   MOCK_ACCOUNT,
   MOCK_CONTACTS,
   MOCK_PERSONA,
+  mockGas,
   type MockFail,
   type MockScenario,
   type SheetRequest,
@@ -37,6 +38,7 @@ import {
   discoverWallets,
   getAccount,
   isUserRejection,
+  paysFeesInDollars,
   pickFeeCurrency,
   rememberedWallet,
   rememberWallet,
@@ -88,7 +90,7 @@ function readBoot(): Boot {
 /** Demo only: ?wallet=metamask shows the app as a wallet outside MiniPay would see it. */
 function mockWalletName(v: string | null): string | null {
   if (!v) return null;
-  const named: Record<string, string> = { metamask: "MetaMask", rabby: "Rabby", valora: "Valora", injected: "" };
+  const named: Record<string, string> = { metamask: "MetaMask", rabby: "Rabby", valora: "Valora", tokenpocket: "TokenPocket", injected: "" };
   return named[v.toLowerCase()] ?? null;
 }
 
@@ -205,10 +207,15 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
   const setFeeBalancesRef = useRef<(b: Balances) => void>(() => {});
 
   // ── A wallet outside MiniPay (MetaMask, Rabby…): connected with a button, fees in CELO ──
+  // (TokenPocket and other fee-currency wallets pay in a dollar, picked as in MiniPay.)
   const startInjected = useCallback((w: InjectedWallet, account: Address) => {
-    const wallet = createInjectedWallet(w.provider, account, w.name);
-    const api = createApiClient({ wallet: { gas: "celo", name: w.name } });
-    setEnv({ phase: "ready", mock: false, account, api, wallet, store: createStore(), persona: null, scenario: {} });
+    const store = createStore();
+    let feeBalances: Balances | null = store.cachedBalances<Balances>(account)?.data ?? null;
+    const dollars = paysFeesInDollars(w);
+    const wallet = createInjectedWallet(w.provider, account, w.name, dollars ? () => pickFeeCurrency(feeBalances?.balances) : undefined);
+    if (dollars) setFeeBalancesRef.current = (b) => (feeBalances = b);
+    const api = createApiClient({ wallet: { gas: wallet.gas, name: w.name } });
+    setEnv({ phase: "ready", mock: false, account, api, wallet, store, persona: null, scenario: {} });
     // Another account picked in the wallet: start over with it (nothing in flight carries over).
     const on = (w.provider as { on?: (event: string, cb: (a: unknown) => void) => void }).on;
     on?.call(w.provider, "accountsChanged", (accounts: unknown) => {
@@ -245,7 +252,7 @@ export function MiniApp({ mode = "app" }: { mode?: "app" | "link" }) {
       const scenario: MockScenario = { ...(alias?.scenario ?? {}), fail: b.fail, openQuote: b.resume, lang: l };
       const server = createMockServer(scenario);
       const injected = b.wallet ?? undefined;
-      const api = createApiClient({ fetch: server.fetch, ...(injected !== undefined ? { wallet: { gas: "celo" as const, name: injected } } : {}) });
+      const api = createApiClient({ fetch: server.fetch, ...(injected !== undefined ? { wallet: { gas: mockGas(injected), name: injected } } : {}) });
       const store = createStore(memoryKV());
       if (!scenario.noContacts) for (const c of MOCK_CONTACTS[l]) store.saveContact(MOCK_ACCOUNT, { ...c, id: newId() });
       for (const s of server.schedules()) store.saveSchedule(MOCK_ACCOUNT, s);

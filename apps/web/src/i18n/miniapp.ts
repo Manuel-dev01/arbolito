@@ -316,7 +316,7 @@ const capitalize = (s: string) => s.replace(/(^|[.!?…]\s+)(tu|sua|your)\b/g, (
  * The copy for the connected wallet. MiniPay keeps the copy as written; another wallet gets its own
  * name where the text means the payer's wallet, and its own words for what only MiniPay has.
  */
-export function forWallet(t: MiniDict, lang: Lang, wallet: { kind: "minipay" | "injected"; name: string } | null): MiniDict {
+export function forWallet(t: MiniDict, lang: Lang, wallet: { kind: "minipay" | "injected"; name: string; gas?: "dollar" | "celo" } | null): MiniDict {
   if (!wallet || wallet.kind === "minipay") return t;
   const name = wallet.name.trim();
   const rename = (s: string) => {
@@ -327,7 +327,9 @@ export function forWallet(t: MiniDict, lang: Lang, wallet: { kind: "minipay" | "
   };
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(t)) out[k] = typeof v === "string" && !KEEP_MINIPAY.has(k) && k !== "walletName" ? rename(v) : v;
-  return { ...(out as MiniDict), ...OUTSIDE_MINIPAY[lang], walletName: name || t.gwBrowser };
+  // A wallet that pays fees in a dollar keeps MiniPay's fee notes, naming the wallet; the CELO ones are for the rest.
+  const { networkFeeNote, feeReserveNote, ...outside } = OUTSIDE_MINIPAY[lang];
+  return { ...(out as MiniDict), ...outside, ...(wallet.gas === "dollar" ? {} : { networkFeeNote, feeReserveNote }), walletName: name || t.gwBrowser };
 }
 
 export function miniT(lang: Lang): MiniDict {

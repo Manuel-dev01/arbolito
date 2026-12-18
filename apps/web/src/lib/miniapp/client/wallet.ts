@@ -314,7 +314,7 @@ export interface Wallet {
   kind: "minipay" | "injected";
   /** What the screens call it: "MiniPay", "MetaMask"… Empty when the wallet gave no name. */
   name: string;
-  /** MiniPay pays network fees in a dollar; other wallets pay in CELO. */
+  /** MiniPay and the wallets in DOLLAR_GAS_WALLETS pay network fees in a dollar; other wallets pay in CELO. */
   gas: "dollar" | "celo";
 }
 
@@ -340,7 +340,8 @@ export function txLink(kind: Wallet["kind"], hash: string, celebrate = false): s
 // ── Wallets outside MiniPay ────────────────────────────────────────────────
 // Any EIP-1193 wallet in the browser (MetaMask, Rabby, Coinbase Wallet, a wallet app's own browser).
 // Connecting takes a button press; every transaction and signature is still confirmed in the wallet,
-// and nothing here sends on its own. Network fees are paid in CELO (no fee currency is passed).
+// and nothing here sends on its own. Network fees are paid in CELO (no fee currency is passed),
+// except in wallets that send Celo's fee-currency transactions (CIP-64), listed below.
 
 export interface InjectedWallet {
   /** EIP-6963 rdns ("io.metamask"), or "injected" for a wallet only found at window.ethereum. */
@@ -463,9 +464,22 @@ export async function connectInjected(provider: Eip1193Provider, opts: { prompt:
   return account;
 }
 
-/** A wallet outside MiniPay: gas in CELO, Celo checked before every send and typed signature. */
-export function createInjectedWallet(provider: Eip1193Provider, account: Address, name: string): Wallet {
-  const base = createViemSender(provider, account);
+/**
+ * Wallets that pay Celo network fees in a dollar when a transaction names a fee currency (CIP-64),
+ * like MiniPay. MetaMask and most others drop the field and charge CELO, so they stay on CELO.
+ * TokenPocket: confirmed by the founder, 2026-12-18.
+ */
+export function paysFeesInDollars(w: Pick<InjectedWallet, "id" | "name" | "provider">): boolean {
+  const p = w.provider as unknown as Record<string, unknown>;
+  return p.isTokenPocket === true || /tokenpocket/i.test(w.id) || /^tokenpocket$/i.test(w.name.trim());
+}
+
+/**
+ * A wallet outside MiniPay, Celo checked before every send and typed signature. Gas in CELO, or,
+ * with `feeCurrency` (a wallet in paysFeesInDollars), in the dollar it returns, as in MiniPay.
+ */
+export function createInjectedWallet(provider: Eip1193Provider, account: Address, name: string, feeCurrency?: () => Address | undefined): Wallet {
+  const base = createViemSender(provider, account, feeCurrency);
   const signer = createProviderSigner(provider, account);
   return {
     account,
@@ -489,7 +503,7 @@ export function createInjectedWallet(provider: Eip1193Provider, account: Address
     real: true,
     kind: "injected",
     name,
-    gas: "celo",
+    gas: feeCurrency ? "dollar" : "celo",
   };
 }
 

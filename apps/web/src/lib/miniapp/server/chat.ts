@@ -76,7 +76,7 @@ export interface ChatContext {
   userAddresses?: string[];
   /** Rule drafts made this turn (rendered as cards). */
   rules: z.infer<typeof RuleCard>[];
-  /** "celo" for a wallet outside MiniPay: it pays network fees in CELO. */
+  /** "celo" for a wallet that pays network fees in CELO (most wallets outside MiniPay). */
   gas?: "dollar" | "celo";
 }
 
@@ -105,7 +105,7 @@ export function buildChatHandlers(
         return { data: { wallet: account, balances: list, maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(b.amount, TOKENS[b.sym].decimals)])), networkFees: { celo: formatUnits(celo, 18), recommendedMinCelo: formatUnits(CELO_FEE_RESERVE, 18), ready: celo >= CELO_FEE_RESERVE, note: "This wallet pays network fees in CELO. If ready is false, ask the user to add a little CELO (0.1 is enough) to this wallet before confirming, or to open Arbolito inside MiniPay, where network fees come out of their dollars and no CELO is needed." } } };
       }
       const feeBalance = await networkFeeBalance(deps, account);
-      return { data: { wallet: account, balances: list, maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(TOKENS[b.sym].kind === "usd" ? (b.amount > DOLLAR_FEE_RESERVE ? b.amount - DOLLAR_FEE_RESERVE : 0n) : b.amount, TOKENS[b.sym].decimals)])), networkFees: { availableMicros: feeBalance.toString(), recommendedMinDollars: "0.05", ready: feeBalance >= 50_000n, note: "MiniPay needs a dollar stablecoin balance for network fees even when selling pesos. If ready is false, ask the user to add dollars in MiniPay before confirming." } } };
+      return { data: { wallet: account, balances: list, maximumSend: Object.fromEntries(balances.map((b) => [b.sym, formatUnits(TOKENS[b.sym].kind === "usd" ? (b.amount > DOLLAR_FEE_RESERVE ? b.amount - DOLLAR_FEE_RESERVE : 0n) : b.amount, TOKENS[b.sym].decimals)])), networkFees: { availableMicros: feeBalance.toString(), recommendedMinDollars: "0.05", ready: feeBalance >= 50_000n, note: "This wallet (MiniPay, or one like TokenPocket that pays fees the same way) needs a dollar stablecoin balance for network fees, even when selling pesos; it needs no CELO. If ready is false, ask the user to add a few cents of dollars (USDT, USDC or USA₮) to this wallet before confirming." } } };
     },
 
     async get_quote(args) {
@@ -307,11 +307,11 @@ const EXT: Record<string, string> = { "audio/ogg": "ogg", "audio/webm": "webm", 
 
 /**
  * The chat's tools and prompt speak of MiniPay. A user outside MiniPay confirms in another wallet
- * and pays network fees in CELO: the reply has to say so. (Only the name the app sends; not trusted further.)
+ * and pays network fees in CELO (or in a dollar, like MiniPay, for a wallet such as TokenPocket): the reply has to say so. (Only the name the app sends; not trusted further.)
  */
-const walletNote = (wallet: string) => {
+const walletNote = (wallet: string, gas: "dollar" | "celo" | undefined) => {
   const name = wallet.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 40) || "their wallet";
-  return `This user is not in MiniPay: they connected ${name}. Wherever these instructions or tool notes say MiniPay, they confirm in ${name} instead. Their network fees are paid in CELO, not dollars; MiniPay's own Deposit, Withdraw, contacts picker and Activity are not available to them.`;
+  return `This user is not in MiniPay: they connected ${name}. Wherever these instructions or tool notes say MiniPay, they confirm in ${name} instead. ${gas === "dollar" ? "Their network fees are paid in a dollar stablecoin, as in MiniPay; they need no CELO." : "Their network fees are paid in CELO, not dollars."} MiniPay's own Deposit, Withdraw, contacts picker and Activity are not available to them.`;
 };
 
 /** POST /chat: one agent turn (text or a voice note). */
@@ -354,7 +354,7 @@ export async function chatTurn(deps: MiniappDeps, req: z.infer<typeof ChatReques
       // Reply in the language the user wrote in (the app language is the fallback when it is unclear).
       language: detectLanguage(userText, req.lang),
       tools: buildChatHandlers(deps, user, account, req.lang, quotes, ctx),
-      ...(req.wallet ? { systemNote: walletNote(req.wallet) } : {}),
+      ...(req.wallet ? { systemNote: walletNote(req.wallet, req.gas) } : {}),
       model: deps.agentModel,
       client: deps.llm(),
     });

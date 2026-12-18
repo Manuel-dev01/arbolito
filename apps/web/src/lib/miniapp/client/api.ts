@@ -131,8 +131,8 @@ export interface ApiOptions {
   /** Origin + prefix, default "/api/miniapp". */
   base?: string;
   fetch?: FetchLike;
-  /** A wallet outside MiniPay: fees in CELO, and its name for the chat ("MetaMask"). */
-  wallet?: { gas: "celo"; name: string };
+  /** A wallet outside MiniPay: how it pays fees (CELO, or a dollar like MiniPay), and its name for the chat ("MetaMask"). */
+  wallet?: { gas: "dollar" | "celo"; name: string };
 }
 
 const SendPrepareResponse = CallsResponse.extend({ expectedOut: z.string().regex(/^\d+$/), minOut: z.string().regex(/^\d+$/), amountIn: z.string().regex(/^\d+$/).optional() });
@@ -188,7 +188,7 @@ export function createApiClient(opts: ApiOptions = {}): ApiClient {
   }
 
   const q = (account: string) => `?account=${encodeURIComponent(account)}`;
-  // The server checks network fees in CELO for a wallet outside MiniPay (dollars otherwise).
+  // The server checks network fees in CELO for a wallet that pays them in CELO (dollars otherwise).
   const gas = opts.wallet ? { gas: opts.wallet.gas } : {};
 
   return {

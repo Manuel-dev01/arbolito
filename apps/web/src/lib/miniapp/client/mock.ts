@@ -519,6 +519,9 @@ export interface SheetRequest {
 }
 
 /** A fake wallet: every send or signature waits on the app's fake MiniPay sheet. */
+/** How a demo wallet outside MiniPay pays network fees: a dollar in TokenPocket, CELO elsewhere. */
+export const mockGas = (name: string): "dollar" | "celo" => (/^tokenpocket$/i.test(name) ? "dollar" : "celo");
+
 /** `injected`: the demo as another wallet would see it (?wallet=metamask): its name, gas in CELO, no contact picker. */
 export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boolean>; fail?: MockFail | null; lang: Lang; injected?: string }): Wallet {
   const reject = () => Object.assign(new Error("User rejected the request."), { code: 4001, name: "UserRejectedRequestError" });
@@ -533,7 +536,7 @@ export function createMockWallet(opts: { confirm(req: SheetRequest): Promise<boo
     real: false,
     kind: opts.injected ? "injected" : "minipay",
     name: opts.injected ?? "MiniPay",
-    gas: opts.injected ? "celo" : "dollar",
+    gas: opts.injected !== undefined ? mockGas(opts.injected) : "dollar",
     sender: {
       async send(call) {
         if (!(await opts.confirm({ kind: "tx", label: call.label }))) throw reject();
