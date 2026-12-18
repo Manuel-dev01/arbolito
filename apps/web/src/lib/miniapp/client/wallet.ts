@@ -361,6 +361,7 @@ export function legacyWalletName(p: Record<string, unknown>): string {
   if (p.isCoinbaseWallet) return "Coinbase Wallet";
   if (p.isTrust || p.isTrustWallet) return "Trust Wallet";
   if (p.isOkxWallet) return "OKX Wallet";
+  if (p.isTokenPocket) return "TokenPocket";
   if (p.isMetaMask) return "MetaMask";
   return "";
 }

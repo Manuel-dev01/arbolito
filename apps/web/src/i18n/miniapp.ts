@@ -269,7 +269,7 @@ const OUTSIDE_MINIPAY: Record<Lang, Partial<MiniDict>> = {
     sendSafety: "Arbolito solo envía a contactos que guardaste, con la dirección de su billetera.", secPhoneT: "Si cambiás de dispositivo",
     secPhoneB: "Tus claves las guarda tu billetera; Arbolito no guarda ninguna. Conectá la misma billetera donde quieras y tus saldos vuelven a aparecer.",
     setFoot: "Arbolito beta · sin comisión durante la beta. Tus dólares quedan en tu billetera: envialos desde ahí.", wdUsdT: "Dólares → tu billetera", wdUsdB: "Tus dólares ya están en tu billetera. Envialos desde ahí.",
-    networkFeeNote: "Tu billetera paga las comisiones de red en CELO: agregale al menos 0,1 CELO. No se movió plata.", addNetworkFees: "Copiar mi dirección",
+    networkFeeNote: "Tu billetera paga las comisiones de red en CELO: agregale al menos 0,1 CELO, o abrí Arbolito en MiniPay, donde las comisiones salen de tus dólares. No se movió plata.", addNetworkFees: "Copiar mi dirección",
     feeReserveNote: "Las comisiones de red se pagan en CELO, así que tenés todos tus dólares disponibles.",
   },
   pt: {
@@ -282,7 +282,7 @@ const OUTSIDE_MINIPAY: Record<Lang, Partial<MiniDict>> = {
     sendSafety: "O Arbolito só envia para contatos que você salvou, com o endereço da carteira.", secPhoneT: "Se você trocar de aparelho",
     secPhoneB: "Suas chaves ficam na sua carteira; o Arbolito não guarda nenhuma. Conecte a mesma carteira em qualquer lugar e seus saldos voltam.",
     setFoot: "Arbolito beta · sem comissão durante a beta. Seus dólares ficam na sua carteira: envie de lá.", wdUsdT: "Dólares → sua carteira", wdUsdB: "Seus dólares já estão na sua carteira. Envie de lá.",
-    networkFeeNote: "Sua carteira paga as taxas de rede em CELO: adicione pelo menos 0,1 CELO. Nenhum dinheiro foi movido.", addNetworkFees: "Copiar meu endereço",
+    networkFeeNote: "Sua carteira paga as taxas de rede em CELO: adicione pelo menos 0,1 CELO, ou abra o Arbolito no MiniPay, onde as taxas saem dos seus dólares. Nenhum dinheiro foi movido.", addNetworkFees: "Copiar meu endereço",
     feeReserveNote: "As taxas de rede são pagas em CELO, então todos os seus dólares estão disponíveis.",
   },
   en: {
@@ -295,7 +295,7 @@ const OUTSIDE_MINIPAY: Record<Lang, Partial<MiniDict>> = {
     sendSafety: "Arbolito only sends to contacts you saved, with their wallet address.", secPhoneT: "If you change devices",
     secPhoneB: "Your wallet keeps your keys; Arbolito keeps none. Connect the same wallet anywhere and your balances show again.",
     setFoot: "Arbolito beta · no fee during beta. Your dollars stay in your wallet: send them from there.", wdUsdT: "Dollars → your wallet", wdUsdB: "Your dollars are already in your wallet. Send them from there.",
-    networkFeeNote: "Your wallet pays network fees in CELO: add at least 0.1 CELO to it. No money moved.", addNetworkFees: "Copy my address",
+    networkFeeNote: "Your wallet pays network fees in CELO: add at least 0.1 CELO to it, or open Arbolito in MiniPay, where fees come out of your dollars. No money moved.", addNetworkFees: "Copy my address",
     feeReserveNote: "Network fees are paid in CELO, so all your dollars are available.",
   },
 };

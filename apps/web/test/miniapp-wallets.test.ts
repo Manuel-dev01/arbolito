@@ -100,6 +100,7 @@ describe("finding wallets outside MiniPay", () => {
     expect(legacyWalletName({ isRabby: true, isMetaMask: true })).toBe("Rabby");
     expect(legacyWalletName({ isMetaMask: true })).toBe("MetaMask");
     expect(legacyWalletName({})).toBe("");
+    expect(legacyWalletName({ isTokenPocket: true })).toBe("TokenPocket");
   });
 });
 
@@ -243,6 +244,15 @@ describe("copy for a wallet outside MiniPay", () => {
     expect(pt.toastMP).toBe("Abrindo o Rabby…");
   });
 
+  it("the CELO fee note still points to MiniPay inside a named wallet", () => {
+    for (const lang of ["es", "pt", "en"] as const) {
+      const note = forWallet(miniT(lang), lang, { kind: "injected", name: "TokenPocket" }).networkFeeNote;
+      expect(note).toContain("CELO");
+      expect(note).toContain("MiniPay");
+      expect(note).not.toContain("TokenPocket");
+    }
+  });
+
   it("an unnamed wallet reads naturally in each language", () => {
     const es = forWallet(miniT("es"), "es", { kind: "injected", name: "" });
     expect(es.confirmMP).toBe("Confirmar en tu billetera");
@@ -254,6 +264,6 @@ describe("copy for a wallet outside MiniPay", () => {
     const en = forWallet(miniT("en"), "en", { kind: "injected", name: "" });
     expect(en.confirmMP).toBe("Confirm in your wallet");
     expect(en.walletName).toBe("browser wallet");
-    for (const d of [es, pt, en]) for (const [k, v] of Object.entries(d)) if (typeof v === "string" && !["copyAppLink", "handoffNote", "noMpTitle", "noMpBody", "noMp1", "noMp2", "noMp3", "openMP", "lookupOk", "lookupNo", "askAddrMsg", "ctNoAddr", "fromPhone", "mpRef"].includes(k)) expect(v, k).not.toContain("MiniPay");
+    for (const d of [es, pt, en]) for (const [k, v] of Object.entries(d)) if (typeof v === "string" && !["copyAppLink", "handoffNote", "noMpTitle", "noMpBody", "noMp1", "noMp2", "noMp3", "openMP", "lookupOk", "lookupNo", "askAddrMsg", "ctNoAddr", "fromPhone", "mpRef", "networkFeeNote"].includes(k)) expect(v, k).not.toContain("MiniPay");
   });
 });

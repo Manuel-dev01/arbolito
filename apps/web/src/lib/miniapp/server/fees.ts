@@ -22,7 +22,7 @@ export async function networkFeeBalance(deps: MiniappDeps, account: Address): Pr
 export async function checkFeeReserve(deps: MiniappDeps, account: Address, sym: Sym, amount: bigint, gas: Gas = "dollar"): Promise<void> {
   if (gas === "celo") {
     if (await deps.chain.getBalance({ address: account }) < CELO_FEE_RESERVE) {
-      throw new ApiFailure("network_fee_required", "Add at least 0.1 CELO to this wallet for network fees. No money moved.", 422);
+      throw new ApiFailure("network_fee_required", "Add at least 0.1 CELO to this wallet for network fees, or open Arbolito in MiniPay, where fees come out of your dollars. No money moved.", 422);
     }
     return;
   }
