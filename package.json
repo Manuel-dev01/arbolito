@@ -36,6 +36,7 @@
     "desk:stitch-config": "node scripts/run.mjs desk-stitch-config",
     "desk:fund": "node scripts/run.mjs desk-fund",
     "desk:approve": "node scripts/run.mjs desk-approve",
+    "desk:withdraw": "node scripts/run.mjs desk-withdraw",
     "ops:send": "node scripts/run.mjs ops-send",
     "e2e:miniapp": "node scripts/run.mjs e2e-miniapp",
     "desk:rebalance": "node scripts/run.mjs desk-rebalance",

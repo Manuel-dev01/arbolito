@@ -20,6 +20,7 @@ const ENTRIES = {
   "desk-stitch-config": "scripts/desk-stitch-config.ts",
   "desk-fund": "scripts/desk-fund.ts",
   "desk-approve": "scripts/desk-approve.ts",
+  "desk-withdraw": "scripts/desk-withdraw.ts",
   "ops-send": "scripts/ops-send.ts",
   "e2e-miniapp": "scripts/e2e-miniapp.ts",
   "desk-stitch": "scripts/desk-stitch.ts",
