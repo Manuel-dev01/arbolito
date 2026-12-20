@@ -3,3 +3,4 @@
 export * from "./client";
 export * from "./v1";
 export * from "./v2";
+export { checkBeforePay, Vet402BlockError } from "./vet402";

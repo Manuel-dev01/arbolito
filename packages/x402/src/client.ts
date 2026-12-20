@@ -5,6 +5,7 @@
 import type { LocalAccount } from "viem";
 import { checkCaps, type Caps, type SpendLedger } from "@arbolito/chain";
 import { Challenge, decodeSettlement, encodeXPayment, pickRequirement, randomNonce, signExact, type Requirement, type Settlement } from "./v1";
+import { checkBeforePay, Vet402BlockError } from "./vet402";
 
 export interface PaidRequest {
   url: string;
@@ -74,6 +75,9 @@ export async function payRequest(r: PaidRequest, o: PayOptions): Promise<Paid> {
   // USD stablecoins at 6 decimals: atomic units are micro-dollars.
   const day = utcDay(now);
   checkCaps(amount, await o.ledger.spent(day), o.caps);
+  // When VET402_API_KEY is set, ask vet402 before any reserve or signature. Only BLOCK stops payment.
+  const vet = await checkBeforePay(r.url, r.method ?? "POST", process.env, f);
+  if (vet.recommendation === "BLOCK") throw new Vet402BlockError(r.url, vet.resourceId ?? "");
   const id = crypto.randomUUID();
   await o.ledger.reserve(day, { id, at: now.toISOString(), purpose: o.purpose, usdMicros: amount.toString() });
 

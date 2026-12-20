@@ -15,6 +15,7 @@ import { BuilderCodeClientExtension } from "@x402/extensions";
 import type { LocalAccount, PublicClient } from "viem";
 import { checkCaps, type Caps, type SpendLedger } from "@arbolito/chain";
 import { NotPaywalledError, PaymentRejectedError, PaymentUncertainError, PriceTooHighError } from "./client";
+import { checkBeforePay, Vet402BlockError } from "./vet402";
 
 export const CELO_V2 = "eip155:42220";
 
@@ -114,6 +115,9 @@ export async function payV2(url: string, o: PayV2Options): Promise<PaidV2> {
   if (amount > o.maxAmount) throw new PriceTooHighError(`price ${amount} is above our limit ${o.maxAmount}`);
   const day = utcDay(now);
   checkCaps(o.usdMicros, await o.ledger.spent(day), o.caps);
+  // When VET402_API_KEY is set, ask vet402 before any reserve or signature. The paid call is a GET. Only BLOCK stops payment.
+  const vet = await checkBeforePay(url, "GET", process.env, f);
+  if (vet.recommendation === "BLOCK") throw new Vet402BlockError(url, vet.resourceId ?? "");
   const id = crypto.randomUUID();
   await o.ledger.reserve(day, { id, at: now.toISOString(), purpose: o.purpose, usdMicros: o.usdMicros.toString() });
 
