@@ -51,10 +51,10 @@ describe("checkBeforePay", () => {
         assertBearer(init);
         expect(init?.signal).toBeTruthy();
         if (href.includes("/resolve?")) {
-          expect(href).toBe(`${VET_BASE}/resolve?method=GET&q=${encodeURIComponent(seller)}`);
+          expect(href).toBe(`${VET_BASE}/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(seller)}`);
           return json({ resource: { resource_id: id } });
         }
-        expect(href).toBe(`${VET_BASE}/resources/${id}/decision?role=payer`);
+        expect(href).toBe(`${VET_BASE}/resources/${id}/decision?role=payer&network=eip155%3A42220`);
         return json({ recommendation });
       };
       const result = await checkBeforePay(seller, "GET", envWith(), fetchFn);
@@ -69,7 +69,7 @@ describe("checkBeforePay", () => {
     const fetchFn: typeof fetch = async (url, init) => {
       calls.push(String(url));
       assertBearer(init);
-      expect(String(url)).toBe(`${VET_BASE}/resolve?method=POST&q=${encodeURIComponent(seller)}`);
+      expect(String(url)).toBe(`${VET_BASE}/resolve?method=POST&network=eip155%3A42220&q=${encodeURIComponent(seller)}`);
       return json({ endpoints: [] });
     };
     const result = await checkBeforePay(seller, "POST", envWith(), fetchFn);
@@ -128,7 +128,7 @@ describe("checkBeforePay", () => {
         const method = new URL(href).searchParams.get("method");
         return json({ resource: { resource_id: `res_${method}` } });
       }
-      expect(href).toMatch(/\/decision\?role=payer$/);
+      expect(href).toMatch(/\/decision\?role=payer&network=eip155%3A42220$/);
       return json({ recommendation: "ALLOW" });
     };
     const env = { VET402_API_KEY: "k", VET402_BASE_URL: `${VET_BASE}/` };
@@ -139,8 +139,8 @@ describe("checkBeforePay", () => {
     expect(second.resourceId).toBe("res_GET");
     expect(otherMethod.resourceId).toBe("res_POST");
     expect(calls.filter((url) => url.includes("/resolve?"))).toEqual([
-      `${VET_BASE}/resolve?method=GET&q=${encodeURIComponent(seller)}`,
-      `${VET_BASE}/resolve?method=POST&q=${encodeURIComponent(seller)}`,
+      `${VET_BASE}/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(seller)}`,
+      `${VET_BASE}/resolve?method=POST&network=eip155%3A42220&q=${encodeURIComponent(seller)}`,
     ]);
     expect(calls.filter((url) => url.includes("/decision?"))).toHaveLength(3);
   });
@@ -232,8 +232,8 @@ describe("checkBeforePay", () => {
     expect(again.resourceId).toBe("res_a");
     expect(other.resourceId).toBe("res_b");
     expect(calls.filter((url) => url.includes("/resolve?"))).toEqual([
-      `${VET_BASE}/resolve?method=GET&q=${encodeURIComponent(seller)}`,
-      `https://other.test/api/v1/resolve?method=GET&q=${encodeURIComponent(seller)}`,
+      `${VET_BASE}/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(seller)}`,
+      `https://other.test/api/v1/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(seller)}`,
     ]);
   });
 
@@ -247,7 +247,7 @@ describe("checkBeforePay", () => {
     };
     const result = await checkBeforePay(seller, method, envWith(), fetchFn);
     expect(result.note).toBe("vet402: url not listed");
-    expect(href).toBe(`${VET_BASE}/resolve?method=${encodeURIComponent(method)}&q=${encodeURIComponent(seller)}`);
+    expect(href).toBe(`${VET_BASE}/resolve?method=${encodeURIComponent(method)}&network=eip155%3A42220&q=${encodeURIComponent(seller)}`);
   });
 
   it("encodes a resource id that contains a slash", async () => {
@@ -263,7 +263,7 @@ describe("checkBeforePay", () => {
     };
     const result = await checkBeforePay(seller, "GET", envWith(), fetchFn);
     expect(result).toEqual({ checked: true, recommendation: "ALLOW", resourceId: id });
-    expect(decision).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer`);
+    expect(decision).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer&network=eip155%3A42220`);
   });
 
   it("drops the oldest cached id past 500", async () => {
@@ -374,7 +374,7 @@ describe("checkBeforePay", () => {
 
   it("uses the default resolve URL when VET402_BASE_URL is empty or whitespace", async () => {
     const seller = "https://seller.example/default-base";
-    const expected = `https://vet402.com/api/v1/resolve?method=GET&q=${encodeURIComponent(seller)}`;
+    const expected = `https://vet402.com/api/v1/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(seller)}`;
     for (const base of ["", "   "]) {
       const seen: string[] = [];
       const fetchFn: typeof fetch = async (url) => {
@@ -542,10 +542,10 @@ describe("payRequest vet402", () => {
           if (href.startsWith(VET_BASE)) {
             assertBearer(init);
             if (href.includes("/resolve?")) {
-              expect(href).toBe(`${VET_BASE}/resolve?method=${encodeURIComponent(method)}&q=${encodeURIComponent(seller)}`);
+              expect(href).toBe(`${VET_BASE}/resolve?method=${encodeURIComponent(method)}&network=eip155%3A42220&q=${encodeURIComponent(seller)}`);
               return json({ resource: { resource_id: id } });
             }
-            expect(href).toBe(`${VET_BASE}/resources/${id}/decision?role=payer`);
+            expect(href).toBe(`${VET_BASE}/resources/${id}/decision?role=payer&network=eip155%3A42220`);
             return json({ recommendation: item.recommendation });
           }
           const payment = new Headers(init?.headers).get("x-payment");
@@ -713,10 +713,10 @@ describe("payV2 vet402", () => {
       if (href.startsWith(VET_BASE)) {
         assertBearer(init);
         if (href.includes("/resolve?")) {
-          expect(href).toBe(`${VET_BASE}/resolve?method=GET&q=${encodeURIComponent(V2_SELLER)}`);
+          expect(href).toBe(`${VET_BASE}/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(V2_SELLER)}`);
           return json({ resource: { resource_id: id } });
         }
-        expect(href).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer`);
+        expect(href).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer&network=eip155%3A42220`);
         return json({ recommendation: "ALLOW" });
       }
       expect(href).toBe(V2_SELLER);
@@ -756,10 +756,10 @@ describe("payV2 vet402", () => {
       if (href.startsWith(VET_BASE)) {
         assertBearer(init);
         if (href.includes("/resolve?")) {
-          expect(href).toBe(`${VET_BASE}/resolve?method=GET&q=${encodeURIComponent(V2_SELLER)}`);
+          expect(href).toBe(`${VET_BASE}/resolve?method=GET&network=eip155%3A42220&q=${encodeURIComponent(V2_SELLER)}`);
           return json({ resource: { resource_id: id } });
         }
-        expect(href).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer`);
+        expect(href).toBe(`${VET_BASE}/resources/${encodeURIComponent(id)}/decision?role=payer&network=eip155%3A42220`);
         return json({ recommendation: "BLOCK" });
       }
       throw new Error(`seller fetched: ${href}`);
