@@ -329,6 +329,9 @@ pnpm quote wBRL wARS 200  # live quote from mainnet (read-only)
 pnpm --filter @arbolito/web dev   # then open http://localhost:3000/app?mock=1
 ```
 
+`VET402_API_KEY` is optional. When it is set, `payRequest` and `payV2` ask vet402 about the URL before signing. Only a BLOCK decision skips that payment. No key, no answer, or any other decision leaves the payment unchanged.
+`VET402_BASE_URL` is optional. It sets the API base for those checks. The default is `https://vet402.com/api/v1`.
+
 Other test sets need outside services:
 - `pnpm test:db` needs `DATABASE_URL` (Postgres).
 - `pnpm test:fork` needs `anvil` and a Celo RPC. It forks mainnet locally, and nothing is sent.
